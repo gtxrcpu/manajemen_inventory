@@ -60,7 +60,7 @@
                     <option value="{{ $order->id }}" data-supplier-id="{{ $order->supplier_id }}" data-has-confirmed-receipt="{{ $order->has_confirmed_receipt ? '1' : '0' }}" data-items='@json($order->invoice_prefill_items)' data-tax="{{ $order->tax_amount }}" data-shipping="{{ $order->shipping_cost }}" data-other="{{ $order->other_cost }}" data-discount="{{ $order->items->sum('discount_amount') }}" @selected(old('purchase_order_id', $invoice?->purchase_order_id ?? $selectedOrderId ?? '')==$order->id)>{{ $order->reference }} · {{ $order->supplier->name }}{{ $order->has_confirmed_receipt ? ' · Penerimaan dikonfirmasi' : '' }}</option>
                 @endforeach
             </select>
-            <span class="mt-1 block text-xs text-gray-500">Pilih PO untuk mengisi barang, jumlah yang sudah diterima dan dikonfirmasi, serta harga PO secara otomatis.</span>
+            <span class="mt-1 block text-xs text-gray-500">Pilih PO untuk mengisi item, jumlah pesanan, dan harga PO sebagai acuan. Sesuaikan jumlah dengan faktur supplier. Pencatatan faktur tidak menambah stok; barang dicatat terpisah saat diterima Gudang.</span>
         </label>
 
         <div class="grid grid-cols-2 gap-3">
@@ -364,7 +364,7 @@
                         <option value="{{ $order->id }}" data-supplier-id="{{ $order->supplier_id }}" data-has-confirmed-receipt="{{ $order->has_confirmed_receipt ? '1' : '0' }}" data-items='@json($order->invoice_prefill_items)' data-tax="{{ $order->tax_amount }}" data-shipping="{{ $order->shipping_cost }}" data-other="{{ $order->other_cost }}" data-discount="{{ $order->items->sum('discount_amount') }}" @selected(old('purchase_order_id', $invoice?->purchase_order_id ?? $selectedOrderId ?? '')==$order->id)>{{ $order->reference }} · {{ $order->supplier->name }}{{ $order->has_confirmed_receipt ? ' · Penerimaan dikonfirmasi' : '' }}</option>
                         @endforeach
                     </select>
-                    <span class="mt-1 block text-xs text-gray-500">Pilih PO untuk mengisi barang, jumlah yang sudah diterima dan dikonfirmasi, serta harga PO secara otomatis.</span>
+                    <span class="mt-1 block text-xs text-gray-500">Pilih PO untuk mengisi item, jumlah pesanan, dan harga PO sebagai acuan. Sesuaikan jumlah dengan faktur supplier. Pencatatan faktur tidak menambah stok; barang dicatat terpisah saat diterima Gudang.</span>
                 </label>
                 <label class="block text-sm font-medium text-gray-700">
                     Nomor faktur

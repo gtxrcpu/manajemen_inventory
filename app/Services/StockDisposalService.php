@@ -17,10 +17,32 @@ class StockDisposalService
 {
     public function __construct(private readonly AdminAuditLogger $auditLogger) {}
 
+    private function assertCanManage(Location $location): void
+    {
+        $user = auth()->user();
+        abort_unless($user && ! $user->hasRole('purchasing') && $user->hasPermissionTo('disposal.manage'), 403);
+        if ($user->isLocationScopedUser()) {
+            abort_unless(in_array((int) $location->id, $user->assignedLocationIds(), true), 403);
+        }
+    }
+
+    private function assertCanApprove(Location $location): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermissionTo('disposal.approve'), 403);
+        $globalApprover = $user->hasRole('super_admin') || $user->hasRole('management');
+        $warehouseSupervisor = $user->hasRole('spvgudang')
+            && $location->type === Location::TYPE_WAREHOUSE
+            && in_array((int) $location->id, $user->assignedWarehouseLocationIds(), true);
+        $financeOutletApprover = $user->hasRole('finance') && $location->type === Location::TYPE_OUTLET;
+        abort_unless($globalApprover || $warehouseSupervisor || $financeOutletApprover, 403);
+    }
+
     public function submit(array $data): StockDisposal
     {
         return DB::transaction(function () use ($data) {
-            Location::whereKey($data['location_id'])->lockForUpdate()->firstOrFail();
+            $location = Location::whereKey($data['location_id'])->lockForUpdate()->firstOrFail();
+            $this->assertCanManage($location);
             if ($data['type'] === 'supplier_return') {
                 $this->assertSupplierReturnOrigin($data);
             }
@@ -81,7 +103,8 @@ class StockDisposalService
             if ((int) $disposal->created_by === (int) auth()->id()) {
                 throw ValidationException::withMessages(['disposal' => 'Pengaju tidak dapat menyetujui write-off/retur yang dibuat sendiri.']);
             }
-            Location::whereKey($disposal->location_id)->lockForUpdate()->firstOrFail();
+            $location = Location::whereKey($disposal->location_id)->lockForUpdate()->firstOrFail();
+            $this->assertCanApprove($location);
 
             foreach ($disposal->items as $item) {
                 StockOpnameMovementGuard::assertProductCanMove((int) $disposal->location_id, (int) $item->product_id);
@@ -135,6 +158,8 @@ class StockDisposalService
     {
         return DB::transaction(function () use ($disposal, $reviewNote) {
             $disposal = StockDisposal::query()->lockForUpdate()->findOrFail($disposal->id);
+            $location = Location::whereKey($disposal->location_id)->firstOrFail();
+            $this->assertCanApprove($location);
             if ($disposal->status !== 'pending_approval') {
                 throw ValidationException::withMessages(['disposal' => 'Hanya pengajuan yang menunggu review yang dapat ditolak.']);
             }
@@ -154,6 +179,7 @@ class StockDisposalService
 
     public function recordSupplierResolution(StockDisposal $disposal, array $data): StockDisposalSupplierResolution
     {
+        abort_unless(auth()->user()?->hasRole('super_admin') || auth()->user()?->hasPermissionTo('disposal.resolve'), 403);
         return DB::transaction(function () use ($disposal, $data) {
             $disposal = StockDisposal::query()->lockForUpdate()->findOrFail($disposal->id);
             if ($disposal->type !== 'supplier_return' || $disposal->status !== 'approved' || ! $disposal->purchase_invoice_id) {

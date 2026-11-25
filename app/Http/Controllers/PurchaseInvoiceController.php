@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AdministrationAuditLog;
 use App\Models\Product;
 use App\Models\PurchaseInvoice;
+use App\Models\PurchaseInvoicePayment;
 use App\Models\PurchaseOrder;
 use App\Models\Location;
 use App\Models\StockIn;
@@ -104,7 +105,12 @@ class PurchaseInvoiceController extends Controller
             ? StockIn::with('receiver')->where('purchase_order_id', $invoice->purchase_order_id)->whereNull('purchase_invoice_id')->where('status', 'approved')->latest('received_at')->get()
             : collect();
         $comparison = $this->comparison($invoice, $receipts);
-        $auditTrail = AdministrationAuditLog::with('actor')->where('subject_type', PurchaseInvoice::class)->where('subject_id', $invoice->id)->latest()->get();
+        $auditTrail = AdministrationAuditLog::with('actor')
+            ->where('subject_type', PurchaseInvoice::class)
+            ->where('subject_id', $invoice->id)
+            ->latest()
+            ->limit(30)
+            ->get();
         $canManage = auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('invoice.manage');
         $canReview = auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('invoice.review');
         $canPay = ($invoice->status === 'accepted')
@@ -148,8 +154,11 @@ class PurchaseInvoiceController extends Controller
             'method' => ['required', Rule::in(['bank_transfer', 'cash', 'other'])],
             'reference' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'evidence' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
         ]);
-        $service->recordPayment($purchaseInvoice, $data);
+        $evidence = $data['evidence'] ?? null;
+        unset($data['evidence']);
+        $service->recordPayment($purchaseInvoice, $data, $evidence);
 
         return back()->with('status', 'Pembayaran dicatat. Status pembayaran dihitung terpisah dari review faktur.');
     }
@@ -161,6 +170,20 @@ class PurchaseInvoiceController extends Controller
         $service->reversePayment($purchaseInvoice, $payment, $data['reversal_reason']);
 
         return back()->with('status', 'Reversal pembayaran tercatat sebagai transaksi audit.');
+    }
+
+    public function paymentEvidence(PurchaseInvoice $purchaseInvoice, PurchaseInvoicePayment $payment): \Symfony\Component\HttpFoundation\Response
+    {
+        $this->authorizeInvoiceView();
+        abort_unless((int) $payment->purchase_invoice_id === (int) $purchaseInvoice->id, 404);
+        abort_unless($payment->evidence_path && Storage::disk('local')->exists($payment->evidence_path), 404);
+
+        return Storage::disk('local')->response(
+            $payment->evidence_path,
+            $payment->evidence_name,
+            ['Content-Type' => $payment->evidence_mime ?: 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff'],
+            'inline',
+        );
     }
 
     public function linkReceipts(Request $request, PurchaseInvoice $purchaseInvoice, PurchaseInvoiceService $service): RedirectResponse
@@ -178,10 +201,7 @@ class PurchaseInvoiceController extends Controller
     public function document(PurchaseInvoice $purchaseInvoice): StreamedResponse
     {
         $user = auth()->user();
-        $canInspectWarehouseInvoice = $user->isWarehouseStaff()
-            && $purchaseInvoice->order()->whereIn('location_id', $user->assignedWarehouseLocationIds())
-                ->whereHas('location', fn ($locations) => $locations->where('type', \App\Models\Location::TYPE_WAREHOUSE))->exists();
-        abort_unless($user->hasRole('super_admin') || $user->hasPermissionTo('invoice.view') || $user->hasPermissionTo('invoice.review') || $canInspectWarehouseInvoice, 403);
+        abort_unless($user->hasRole('super_admin') || $user->hasPermissionTo('invoice.view') || $user->hasPermissionTo('invoice.review'), 403);
         abort_unless(Storage::disk('local')->exists($purchaseInvoice->document_path), 404);
 
         return Storage::disk('local')->download($purchaseInvoice->document_path, $purchaseInvoice->document_name);
@@ -236,7 +256,7 @@ class PurchaseInvoiceController extends Controller
     private function authorizeValuation(): void
     {
         $user = auth()->user();
-        abort_unless($user->hasRole('super_admin') || $user->hasRole('management') || $user->hasPermissionTo('invoice.review'), 403);
+        abort_unless($user->hasRole('super_admin') || $user->hasRole('management') || $user->hasPermissionTo('finance.valuation.view'), 403);
     }
 
     private function formOptions(): array
@@ -248,17 +268,11 @@ class PurchaseInvoiceController extends Controller
         ])->whereIn('status', ['open', 'partially_received', 'issued', 'completed', 'received', 'closed_with_variance'])->latest()->get();
 
         $orders->each(function (PurchaseOrder $order): void {
-            $receivedByOrderItem = $order->stockIn
-                ->flatMap(fn ($receipt) => $receipt->items)
-                ->filter(fn ($line) => $line->purchase_order_item_id !== null)
-                ->groupBy('purchase_order_item_id')
-                ->map(fn ($lines) => (float) $lines->sum('quantity'));
             $hasConfirmedReceipt = $order->stockIn->isNotEmpty();
             $prefillItems = $order->items
-                ->filter(fn ($item) => ! $hasConfirmedReceipt || (float) ($receivedByOrderItem->get($item->id) ?? 0) > 0)
                 ->map(fn ($item) => [
                     'product_id' => $item->product_id,
-                    'quantity' => $hasConfirmedReceipt ? (float) $receivedByOrderItem->get($item->id) : (float) ($item->qty_ordered ?: $item->quantity),
+                    'quantity' => (float) ($item->qty_ordered ?: $item->quantity),
                     'unit_price' => (float) $item->unit_price,
                 ])
                 ->values()

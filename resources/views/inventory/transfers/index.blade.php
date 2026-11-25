@@ -17,6 +17,13 @@
         @endif
     </div>
 
+    @if(auth()->user()->hasPermissionTo('stock.manage'))
+        <a href="{{ route('inventory.stock-in.index') }}" class="flex items-center justify-between gap-3 rounded-xl border border-outline bg-white px-4 py-3 text-sm font-semibold text-on-surface shadow-sm transition hover:border-primary/40 hover:bg-surface-container-low">
+            <span class="flex items-center gap-2"><span class="material-symbols-outlined text-[19px] text-emerald-700">move_to_inbox</span>Riwayat barang masuk</span>
+            <span class="flex items-center gap-1 text-xs font-medium text-secondary">Lihat Stock In<span class="material-symbols-outlined text-[17px]">arrow_forward</span></span>
+        </a>
+    @endif
+
     @if(session('status'))
         <p class="rounded-xl bg-green-50 p-3 text-sm text-green-800">{{ session('status') }}</p>
     @endif
@@ -38,7 +45,7 @@
             <p class="mt-1.5 font-poppins text-xl font-semibold text-on-surface">{{ $stats['received'] }}</p></div>
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50"><span class="material-symbols-outlined block text-[20px] leading-none text-green-700">task_alt</span></span>
         </div>
-        @if($isWarehousePic)
+        @if($isWarehouseSupervisor)
         <a href="{{ route('inventory.transfers.index', ['status' => 'pending_approval']) }}" class="flex items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 shadow-sm">
             <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wider text-violet-800">Menunggu Persetujuan</p><p class="mt-1.5 font-poppins text-xl font-semibold text-violet-950">{{ $stats['pending_approval'] }}</p></div>
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white"><span class="material-symbols-outlined block text-[20px] leading-none text-violet-700">fact_check</span></span>
@@ -56,19 +63,29 @@
         </div>
     </div>
 
+    @if($isWarehouseSupervisor && ($stats['pending_approval'] ?? 0) > 0)
+        <a href="{{ route('approvals.index') }}" class="flex items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 p-4 text-violet-950 transition hover:bg-violet-100">
+            <span class="flex items-center gap-3"><span class="material-symbols-outlined text-violet-700">fact_check</span><span><strong class="block text-sm">{{ $stats['pending_approval'] }} transfer menunggu persetujuan</strong><span class="text-xs text-violet-800">Periksa tujuan dan jumlah sebelum stok gudang dikeluarkan.</span></span></span>
+            <span class="shrink-0 text-xs font-semibold text-violet-800">Buka approval &rarr;</span>
+        </a>
+    @endif
+
     {{-- Permintaan Outlet --}}
-    @if($canManage && $requests->count())
+    @if($isPic)
     <section class="space-y-3">
-        <h2 class="font-semibold text-sm text-gray-700">⚡ Permintaan Outlet</h2>
-        @foreach($requests as $transferRequest)
+        <div><h2 class="font-semibold text-sm text-gray-800">Permintaan Stok Saya</h2><p class="mt-1 text-xs text-gray-500">Pantau pemeriksaan SPV Gudang dan proses pemenuhan barang.</p></div>
+        @forelse($requests as $transferRequest)
         <article class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <p class="font-semibold text-sm text-gray-800">{{ $transferRequest->reference }}</p>
                     <p class="mt-0.5 text-xs text-gray-500">{{ $transferRequest->location->name }} · {{ $transferRequest->requester?->name ?? 'PIC Outlet' }}</p>
                 </div>
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $transferRequest->priority === 'urgent' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700' }}">
+                    {{ $transferRequest->priority === 'urgent' ? 'URGENT' : 'NORMAL' }}
+                </span>
                 <span class="shrink-0 rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                    {{ $transferRequest->status === 'pending' ? 'Menunggu picking' : 'Sedang picking' }}
+                    {{ $transferRequest->status === 'waiting_purchase' ? 'Menunggu pengadaan' : ($transferRequest->transfer?->status === 'received' ? 'Sudah diterima' : ($transferRequest->status === 'dispatched' ? 'Dalam perjalanan' : 'Menunggu pemeriksaan gudang')) }}
                 </span>
             </div>
             <ul class="mt-2 space-y-0.5 text-xs text-gray-600">
@@ -76,16 +93,20 @@
                 <li class="flex items-center gap-1"><span class="material-symbols-outlined shrink-0 text-[14px] leading-none text-gray-400">inventory_2</span>{{ $item->product->name }} — {{ \App\Support\QuantityFormatter::format($item->quantity) }} {{ $item->product->unit->symbol }}</li>
                 @endforeach
             </ul>
-            @if($transferRequest->status === 'pending')
-                <form method="POST" action="{{ route('inventory.transfers.requests.pick', $transferRequest) }}" class="mt-3">
-                    @csrf @method('PATCH')
-                    <button class="w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white">Mulai picking</button>
-                </form>
-            @else
-                <a href="{{ route('inventory.transfers.create', ['request_id' => $transferRequest->id]) }}" class="mt-3 block rounded-lg bg-primary px-3 py-2 text-center text-xs font-semibold text-white">Lanjutkan picking & kirim</a>
+            @if($transferRequest->market_request_path)
+                <a href="{{ route('inventory.transfers.requests.market-request', $transferRequest) }}" class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-[10px] font-semibold text-blue-800"><span class="material-symbols-outlined text-[15px]">description</span>Lihat lampiran market request</a>
             @endif
+            @if($transferRequest->status === 'waiting_purchase' && $transferRequest->purchaseRequests->isNotEmpty())
+                @php
+                    $latestPurchaseRequest = $transferRequest->purchaseRequests->sortByDesc('created_at')->first();
+                @endphp
+                <p class="mt-3 rounded-lg bg-violet-50 px-3 py-2 text-[10px] leading-relaxed text-violet-900">{{ $latestPurchaseRequest->status === 'pending_approval' ? 'Kekurangan stok menunggu persetujuan Management.' : ($latestPurchaseRequest->status === 'approved' ? 'PR disetujui; gudang menunggu barang dari PO.' : 'Pengajuan pembelian perlu ditinjau kembali.') }}</p>
+            @endif
+            @if($transferRequest->transfer)<a href="{{ route('inventory.transfers.show', $transferRequest->transfer) }}" class="mt-3 block rounded-lg border border-gray-200 px-3 py-2 text-center text-xs font-semibold text-gray-700">Lihat dokumen transfer &rarr;</a>@endif
         </article>
-        @endforeach
+        @empty
+            <div class="rounded-2xl border border-dashed border-gray-300 bg-white p-6 text-center"><p class="text-sm font-semibold text-gray-700">Belum ada permintaan stok</p><p class="mt-1 text-xs text-gray-500">Permintaan yang Anda kirim ke gudang akan muncul di sini.</p></div>
+        @endforelse
         {{ $requests->links() }}
     </section>
     @endif
@@ -95,7 +116,7 @@
         <h2 class="font-semibold text-sm text-gray-700">Riwayat Transfer</h2>
         @forelse($transfers as $transfer)
         @php
-            $statusMap = ['pending_approval' => ['label' => 'Menunggu PIC Gudang', 'class' => 'bg-violet-100 text-violet-800'], 'in_transit' => ['label' => 'Dalam perjalanan', 'class' => 'bg-amber-100 text-amber-800'],
+            $statusMap = ['pending_approval' => ['label' => 'Menunggu SPV Gudang', 'class' => 'bg-violet-100 text-violet-800'], 'in_transit' => ['label' => 'Dalam perjalanan', 'class' => 'bg-amber-100 text-amber-800'],
                 'partially_received'   => ['label' => 'Diterima sebagian', 'class' => 'bg-blue-100 text-blue-800'],
                 'received'             => ['label' => 'Diterima', 'class' => 'bg-green-100 text-green-800'],
                 'discrepancy_open' => ['label' => 'Discrepancy terbuka', 'class' => 'bg-red-100 text-red-800'],
@@ -134,11 +155,17 @@
 <section class="space-y-6">
 
     {{-- Page Header --}}
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="font-poppins text-2xl font-semibold">Distribusi Stok</h1>
             <p class="mt-1 text-sm text-gray-500">Permintaan outlet, picking gudang, pengiriman, dan penerimaan.</p>
         </div>
+        <div class="flex flex-wrap items-center gap-2">
+        @if(auth()->user()->hasPermissionTo('stock.manage'))
+            <a href="{{ route('inventory.stock-in.index') }}" class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:border-emerald-300 hover:bg-emerald-50">
+                <span class="material-symbols-outlined text-[18px] text-emerald-700">move_to_inbox</span>Riwayat Stock In
+            </a>
+        @endif
         @if($isPic)
             <a href="{{ route('inventory.transfers.requests.create') }}" class="inline-flex items-center gap-2 rounded-xl bg-[#DC143C] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#b01030] transition-colors">
                 <span class="material-symbols-outlined text-[18px]">add</span> Minta Stok
@@ -148,6 +175,7 @@
                 <span class="material-symbols-outlined text-[18px]">local_shipping</span> Kirim Stok
             </a>
         @endif
+        </div>
     </div>
 
     @if(session('status'))
@@ -158,7 +186,7 @@
     @endif
 
     {{-- KPI Cards --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <div class="rounded-xl border border-outline bg-white p-4 shadow-sm">
             <div class="flex items-center justify-between">
                 <div>
@@ -217,6 +245,13 @@
         </div>
     </div>
 
+    @if($isWarehouseSupervisor && ($stats['pending_approval'] ?? 0) > 0)
+        <a href="{{ route('approvals.index') }}" class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-violet-200 bg-violet-50 px-5 py-4 text-violet-950 transition hover:border-violet-300 hover:bg-violet-100">
+            <span class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-violet-700"><span class="material-symbols-outlined">fact_check</span></span><span><strong class="block text-sm">{{ $stats['pending_approval'] }} transfer menunggu persetujuan</strong><span class="mt-0.5 block text-xs text-violet-800">Periksa tujuan dan jumlah sebelum stok gudang dikeluarkan.</span></span></span>
+            <span class="rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-violet-800">Buka approval &rarr;</span>
+        </a>
+    @endif
+
     {{-- Filter Toolbar --}}
     <form method="GET" action="{{ route('inventory.transfers.index') }}" data-auto-filter class="flex flex-wrap items-end gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         <div class="flex-1 min-w-[200px]">
@@ -231,7 +266,7 @@
             <select name="status" class="rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30">
                 <option value="">Semua status</option>
                 <option value="in_transit" @selected(request('status') === 'in_transit')>Dalam perjalanan</option>
-                <option value="pending_approval" @selected(request('status') === 'pending_approval')>Menunggu PIC Gudang</option>
+                <option value="pending_approval" @selected(request('status') === 'pending_approval')>Menunggu SPV Gudang</option>
                 <option value="partially_received" @selected(request('status') === 'partially_received')>Diterima sebagian</option>
                 <option value="discrepancy_open" @selected(request('status') === 'discrepancy_open')>Discrepancy terbuka</option>
                 <option value="received" @selected(request('status') === 'received')>Diterima</option>
@@ -254,12 +289,12 @@
     </form>
 
     {{-- Permintaan Outlet --}}
-    @if($canManage)
+    @if($isPic)
     <div class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
         <div class="flex items-center justify-between border-b border-gray-100 bg-gradient-to-r from-amber-50 to-orange-50 px-6 py-4">
             <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-[20px] text-amber-600">pending_actions</span>
-                <h2 class="font-semibold text-gray-800">Permintaan Outlet</h2>
+                <div><h2 class="font-semibold text-gray-800">Permintaan Stok Saya</h2><p class="mt-0.5 text-xs font-normal text-gray-500">Pantau pemeriksaan SPV Gudang dan proses pemenuhan.</p></div>
                 @if($stats['pending_requests'] > 0)
                     <span class="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">{{ $stats['pending_requests'] }}</span>
                 @endif
@@ -272,7 +307,7 @@
                     <th class="px-6 py-3">Outlet / PIC</th>
                     <th class="px-6 py-3">Barang Diminta</th>
                     <th class="px-6 py-3">Status</th>
-                    <th class="px-6 py-3">Tindakan</th>
+                    <th class="px-6 py-3">Status proses</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50">
@@ -281,6 +316,10 @@
                     <td class="px-6 py-4">
                         <span class="font-semibold text-gray-800">{{ $transferRequest->reference }}</span>
                         <p class="text-xs text-gray-400 mt-0.5">{{ $transferRequest->requested_at?->timezone('Asia/Jakarta')->format('d M Y') ?? '—' }}</p>
+                        <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold {{ $transferRequest->priority === 'urgent' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700' }}">{{ $transferRequest->priority === 'urgent' ? 'URGENT' : 'NORMAL' }}</span>
+                        @if($transferRequest->market_request_path)
+                            <a href="{{ route('inventory.transfers.requests.market-request', $transferRequest) }}" class="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700 hover:underline"><span class="material-symbols-outlined text-[14px]">description</span>Lampiran market request</a>
+                        @endif
                     </td>
                     <td class="px-6 py-4">
                         <span class="font-medium text-gray-700">{{ $transferRequest->location->name }}</span>
@@ -297,22 +336,20 @@
                         </div>
                     </td>
                     <td class="px-6 py-4">
-                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $transferRequest->status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-orange-100 text-orange-800' }}">
-                            {{ $transferRequest->status === 'pending' ? 'Menunggu picking' : 'Sedang picking' }}
+                        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $transferRequest->status === 'waiting_purchase' ? 'bg-violet-100 text-violet-800' : ($transferRequest->transfer?->status === 'received' ? 'bg-emerald-100 text-emerald-800' : ($transferRequest->status === 'dispatched' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800')) }}">
+                            {{ $transferRequest->status === 'waiting_purchase' ? 'Menunggu pengadaan' : ($transferRequest->transfer?->status === 'received' ? 'Sudah diterima' : ($transferRequest->status === 'dispatched' ? 'Dalam perjalanan' : 'Menunggu pemeriksaan gudang')) }}
                         </span>
                     </td>
                     <td class="px-6 py-4">
-                        @if($transferRequest->status === 'pending')
-                            <form method="POST" action="{{ route('inventory.transfers.requests.pick', $transferRequest) }}">
-                                @csrf @method('PATCH')
-                                <button class="inline-flex items-center gap-1 rounded-lg bg-[#DC143C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#b01030]">
-                                    <span class="material-symbols-outlined text-[14px]">inventory</span> Mulai picking
-                                </button>
-                            </form>
+                        @if($transferRequest->status === 'waiting_purchase' && $transferRequest->purchaseRequests->isNotEmpty())
+                            @php
+                                $latestPurchaseRequest = $transferRequest->purchaseRequests->sortByDesc('created_at')->first();
+                            @endphp
+                            <span class="text-xs text-violet-800">{{ $latestPurchaseRequest->status === 'pending_approval' ? 'PR menunggu Management' : ($latestPurchaseRequest->status === 'approved' ? 'PR disetujui · menunggu barang' : 'PR ditolak') }}</span>
+                        @elseif($transferRequest->transfer)
+                            <a href="{{ route('inventory.transfers.show', $transferRequest->transfer) }}" class="text-xs font-semibold text-[#DC143C] hover:underline">Lihat transfer &rarr;</a>
                         @else
-                            <a href="{{ route('inventory.transfers.create', ['request_id' => $transferRequest->id]) }}" class="inline-flex items-center gap-1 rounded-lg bg-[#DC143C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#b01030]">
-                                <span class="material-symbols-outlined text-[14px]">local_shipping</span> Lanjutkan picking
-                            </a>
+                            <span class="text-xs text-gray-500">Sedang diperiksa SPV Gudang</span>
                         @endif
                     </td>
                 </tr>
@@ -339,12 +376,17 @@
                 <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">{{ $transfers->total() }} transfer</span>
             </div>
         </div>
-        <table class="w-full text-left text-sm">
+        <div class="flex items-start gap-2 border-b border-emerald-100 bg-emerald-50/60 px-6 py-3 text-xs leading-relaxed text-emerald-900">
+            <span class="material-symbols-outlined text-[17px]">info</span>
+            <p><strong>Dalam perjalanan</strong> berarti stok sudah keluar dari gudang. Stok outlet baru bertambah setelah PIC mencatat jumlah yang diterima.</p>
+        </div>
+        <div class="overflow-x-auto">
+        <table class="w-full min-w-[1050px] text-left text-sm">
             <thead class="bg-gray-50/80 text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <tr>
                     <th class="px-6 py-3">Referensi</th>
                     <th class="px-6 py-3">Dari → Ke</th>
-                    <th class="px-6 py-3">Tahap persetujuan</th>
+                    <th class="px-6 py-3">Dibuat / disetujui</th>
                     <th class="px-6 py-3">Waktu Kirim</th>
                     <th class="px-6 py-3">Barang</th>
                     <th class="px-6 py-3">Status</th>
@@ -354,7 +396,7 @@
             <tbody class="divide-y divide-gray-50">
                 @php
                     $statusMap = [
-                        'pending_approval'       => ['label' => 'Menunggu PIC Gudang', 'class' => 'bg-violet-100 text-violet-800'],
+                        'pending_approval'       => ['label' => 'Menunggu SPV Gudang', 'class' => 'bg-violet-100 text-violet-800'],
                         'in_transit'             => ['label' => 'Dalam perjalanan',   'class' => 'bg-amber-100 text-amber-800'],
                         'partially_received'     => ['label' => 'Diterima sebagian',  'class' => 'bg-blue-100 text-blue-800'],
                         'discrepancy_open'       => ['label' => 'Discrepancy terbuka', 'class' => 'bg-red-100 text-red-800'],
@@ -368,6 +410,7 @@
                 <tr class="hover:bg-gray-50/50 transition-colors">
                     <td class="px-6 py-4">
                         <a href="{{ route('inventory.transfers.show', $transfer) }}" class="font-semibold text-[#DC143C] hover:underline">{{ $transfer->reference }}</a>
+                        <p class="mt-1 text-[11px] text-gray-400">Dibuat {{ $transfer->created_at->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</p>
                     </td>
                     <td class="px-6 py-4">
                         <div class="flex items-center gap-1 text-sm font-medium text-gray-700">
@@ -384,11 +427,11 @@
                             </div>
                             <div>
                                 <span class="text-gray-700">{{ $transfer->preparedBy?->name ?? $transfer->dispatcher?->name ?? '—' }}</span>
-                                <p class="text-xs text-gray-500">Disiapkan Staff Gudang</p>
+                                <p class="text-xs text-gray-500">{{ $transfer->prepared_by && $transfer->prepared_by === $transfer->approved_by ? 'Disiapkan & disetujui SPV Gudang' : 'Disiapkan Staff Gudang' }}</p>
                                 @if($transfer->approver)
-                                    <p class="text-xs text-emerald-700">Disetujui PIC Gudang: {{ $transfer->approver->name }}</p>
+                                    <p class="text-xs text-emerald-700">Disetujui SPV Gudang: {{ $transfer->approver->name }}</p>
                                 @elseif($transfer->status === 'pending_approval')
-                                    <p class="text-xs text-violet-700">Belum disetujui PIC Gudang</p>
+                                    <p class="text-xs text-violet-700">Belum disetujui SPV Gudang</p>
                                 @elseif($transfer->dispatched_at)
                                     <p class="text-xs text-emerald-700">Sudah dikirim dari gudang</p>
                                 @endif
@@ -428,6 +471,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
         <div class="border-t border-gray-100 px-6 py-3">{{ $transfers->links() }}</div>
     </div>
 

@@ -22,14 +22,11 @@ class StockOpnameController extends Controller
     private function canApproveAtLocation($user, Location $location): bool
     {
         if ($user->hasRole('purchasing') || ! $user->hasPermissionTo('opname.approve')) return false;
-        if ($user->hasRole('super_admin') || $user->hasRole('management') || $user->hasRole('finance')) return true;
-        if ($user->hasRole('pic_warehouse')) {
+        if ($user->hasRole('super_admin') || $user->hasRole('management')) return true;
+        if ($user->hasRole('finance')) return $location->type === Location::TYPE_OUTLET;
+        if ($user->hasRole('spvgudang')) {
             return $location->type === Location::TYPE_WAREHOUSE
                 && in_array((int) $location->id, $user->assignedWarehouseLocationIds(), true);
-        }
-        if ($user->hasRole('pic_outlet')) {
-            return $location->type === Location::TYPE_OUTLET
-                && in_array((int) $location->id, $user->assignedOutletLocationIds(), true);
         }
         return false;
     }
@@ -54,6 +51,12 @@ class StockOpnameController extends Controller
 
         $query = StockOpname::with(['location', 'counter', 'reviewer', 'items']);
         $statsQuery = StockOpname::query();
+        $financeOutletReviewer = $user->hasRole('finance') && ! $user->hasRole('super_admin') && ! $user->hasRole('management');
+        if ($financeOutletReviewer) {
+            $outletScope = fn ($scoped) => $scoped->whereHas('location', fn ($locations) => $locations->where('type', Location::TYPE_OUTLET));
+            $outletScope($query);
+            $outletScope($statsQuery);
+        }
         if ($readOnlyHistory) {
             $query->where('status', 'approved');
             $statsQuery->where('status', 'approved');
@@ -87,7 +90,10 @@ class StockOpnameController extends Controller
 
         return view('inventory.stock-opname.index', [
             'opnames'   => $query->latest()->paginate(15)->withQueryString(),
-            'locations' => Location::where('is_active', true)->when($user->isLocationScopedUser(), fn ($query) => $query->whereIn('id', $locationIds))->orderBy('name')->get(),
+            'locations' => Location::where('is_active', true)
+                ->when($user->isLocationScopedUser(), fn ($query) => $query->whereIn('id', $locationIds))
+                ->when($financeOutletReviewer, fn ($query) => $query->where('type', Location::TYPE_OUTLET))
+                ->orderBy('name')->get(),
             'stats'     => $stats,
             'readOnlyHistory' => $readOnlyHistory,
         ]);
@@ -143,6 +149,10 @@ class StockOpnameController extends Controller
     public function show(StockOpname $stockOpname): View
     {
         $user = auth()->user();
+        abort_unless($stockOpname->location, 404);
+        if ($user->hasRole('finance') && ! $user->hasRole('super_admin') && ! $user->hasRole('management')) {
+            abort_unless($stockOpname->location->type === Location::TYPE_OUTLET, 403);
+        }
         $canManage = ! $user->hasRole('purchasing') && $user->hasPermissionTo('opname.manage');
         $canApprove = $this->canApproveAtLocation($user, $stockOpname->location);
         $canView = $user->hasPermissionTo('opname.view');

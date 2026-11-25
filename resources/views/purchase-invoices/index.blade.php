@@ -37,7 +37,7 @@
                         <span class="material-symbols-outlined text-[16px]">add</span>Faktur
                     </a>
                 @endif
-                @if(auth()->user()->hasPermissionTo('invoice.review'))
+                @if(auth()->user()->hasPermissionTo('invoice.review') || auth()->user()->hasPermissionTo('finance.valuation.view'))
                     <a class="rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-semibold text-gray-700" href="{{ route('finance.valuation') }}">Valuasi</a>
                 @endif
             </div>
@@ -135,7 +135,7 @@
             <p class="mt-0.5 text-sm text-gray-500">Pemeriksaan dokumen tagihan supplier &amp; rekonsiliasi keputusan Finance.</p>
         </div>
         <div class="flex items-center gap-2.5">
-            @if(auth()->user()->hasPermissionTo('invoice.review'))
+            @if(auth()->user()->hasPermissionTo('invoice.review') || auth()->user()->hasPermissionTo('finance.valuation.view'))
                 <a href="{{ route('finance.valuation') }}" class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 shadow-2xs transition">
                     <span class="material-symbols-outlined text-[18px] text-gray-500">monitoring</span>
                     Valuasi Persediaan

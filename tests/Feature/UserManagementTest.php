@@ -61,7 +61,7 @@ class UserManagementTest extends TestCase
         $outlet = \App\Models\Location::create(['code' => 'OT-USER-TEST', 'name' => 'Outlet User Test', 'type' => 'outlet', 'is_active' => true]);
 
         foreach ([
-            'pic_outlet' => ['name' => 'PIC Outlet User', 'email' => 'pic@example.com'],
+            'picoutlet' => ['name' => 'PIC Outlet User', 'email' => 'pic@example.com'],
             'management' => ['name' => 'Management User', 'email' => 'management@example.com'],
         ] as $roleName => $attributes) {
             $role = Role::where('name', $roleName)->firstOrFail();
@@ -70,7 +70,7 @@ class UserManagementTest extends TestCase
                 'password' => 'secure-password-123',
                 'password_confirmation' => 'secure-password-123',
                 'role_ids' => [$role->id],
-                ...($roleName === 'pic_outlet' ? ['location_id' => $outlet->id] : []),
+                ...($roleName === 'picoutlet' ? ['location_id' => $outlet->id] : []),
             ])->assertRedirect(route('admin.users.index'));
 
             $user = User::where('email', $attributes['email'])->firstOrFail();

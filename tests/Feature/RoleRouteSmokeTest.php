@@ -22,9 +22,8 @@ class RoleRouteSmokeTest extends TestCase
         $outlet = Location::create(['code' => 'OT-SMOKE', 'name' => 'Outlet Smoke', 'type' => 'outlet', 'is_active' => true]);
         $locations = [
             'staff_gudang' => $warehouse,
-            'staff_outlet' => $outlet,
-            'pic_outlet' => $outlet,
-            'pic_warehouse' => $warehouse,
+            'picoutlet' => $outlet,
+            'spvgudang' => $warehouse,
         ];
 
         $routes = collect(Route::getRoutes())
@@ -32,7 +31,7 @@ class RoleRouteSmokeTest extends TestCase
             ->reject(fn (RoutingRoute $route) => $route->getName() === 'logout')
             ->values();
 
-        foreach (['super_admin', 'staff_gudang', 'staff_outlet', 'pic_outlet', 'pic_warehouse', 'management', 'purchasing', 'finance'] as $roleName) {
+        foreach (['super_admin', 'staff_gudang', 'picoutlet', 'spvgudang', 'management', 'purchasing', 'finance'] as $roleName) {
             $user = User::factory()->create(['location_id' => $locations[$roleName]->id ?? null]);
             $user->roles()->attach(Role::where('name', $roleName)->firstOrFail());
             $this->actingAs($user);

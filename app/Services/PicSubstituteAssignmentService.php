@@ -23,10 +23,10 @@ class PicSubstituteAssignmentService
             $endsAt = Carbon::parse($data['ends_at']);
 
             if ($location->type !== Location::TYPE_OUTLET || ! $location->is_active
-                || ! $primary->is_active || ! $primary->hasRole('pic_outlet') || (int) $primary->location_id !== (int) $location->id) {
+                || ! $primary->is_active || ! $primary->hasRole('picoutlet') || (int) $primary->location_id !== (int) $location->id) {
                 throw ValidationException::withMessages(['primary_pic_user_id' => 'PIC utama harus aktif dan ditugaskan pada outlet yang dipilih.']);
             }
-            if (! $substitute->is_active || ! $substitute->hasRole('pic_outlet') || $substitute->id === $primary->id) {
+            if (! $substitute->is_active || ! $substitute->hasRole('picoutlet') || $substitute->id === $primary->id) {
                 throw ValidationException::withMessages(['substitute_pic_user_id' => 'PIC pengganti harus akun PIC aktif yang berbeda dari PIC utama.']);
             }
             if ((int) $substitute->location_id === (int) $location->id) {

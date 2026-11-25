@@ -18,22 +18,56 @@ use Illuminate\View\View;
 class StockDisposalController extends Controller
 {
     private function canManage(): bool { return auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('disposal.manage'); }
-    private function canApprove(): bool { return auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('disposal.approve'); }
-    private function canView(): bool { return $this->canManage() || $this->canApprove() || auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('disposal.view'); }
+    private function canApproveAtLocation(Location $location): bool
+    {
+        $user = auth()->user();
+        if ($user->hasRole('super_admin')) return true;
+        if (! $user->hasPermissionTo('disposal.approve')) return false;
+        if ($user->hasRole('management')) return true;
+        if ($user->hasRole('spvgudang')) {
+            return $location->type === Location::TYPE_WAREHOUSE
+                && in_array((int) $location->id, $user->assignedWarehouseLocationIds(), true);
+        }
+        return $user->hasRole('finance') && $location->type === Location::TYPE_OUTLET;
+    }
+    private function canView(): bool { return $this->canManage() || auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('disposal.approve') || auth()->user()->hasPermissionTo('disposal.view'); }
     private function canResolve(): bool { return auth()->user()->hasRole('super_admin') || auth()->user()->hasPermissionTo('disposal.resolve'); }
+
+    private function canViewAtLocation(Location $location): bool
+    {
+        $user = auth()->user();
+        if ($user->hasRole('super_admin') || $user->hasRole('management') || $user->hasRole('purchasing')) return true;
+        if ($user->hasRole('spvgudang')) {
+            return $location->type === Location::TYPE_WAREHOUSE
+                && in_array((int) $location->id, $user->assignedWarehouseLocationIds(), true);
+        }
+        if ($user->hasRole('picoutlet')) {
+            return $location->type === Location::TYPE_OUTLET
+                && in_array((int) $location->id, $user->assignedOutletLocationIds(), true);
+        }
+        if ($user->hasRole('staff_gudang')) {
+            return $location->type === Location::TYPE_WAREHOUSE
+                && in_array((int) $location->id, $user->assignedWarehouseLocationIds(), true);
+        }
+        if ($user->hasRole('finance')) return $location->type === Location::TYPE_OUTLET;
+        return $user->hasRole('super_admin');
+    }
 
     private function assertLocationScope(int $locationId): void
     {
         $user = auth()->user();
-        if ($user->isWarehouseStaff()) abort_unless(in_array($locationId, $user->assignedWarehouseLocationIds(), true), 403);
-        elseif ($user->hasRole('pic_outlet')) abort_unless($user->canAccessOutletLocation($locationId), 403);
+        if ($user->isLocationScopedUser()) {
+            abort_unless(in_array($locationId, $user->assignedLocationIds(), true), 403);
+        }
     }
 
     public function index(): View
     {
         abort_unless($this->canView(), 403);
+        $user = auth()->user();
         $disposals = StockDisposal::with(['location', 'creator', 'reviewer', 'items.product.unit', 'items.batch'])
-            ->when(auth()->user()->isLocationScopedUser(), fn ($query) => $query->whereIn('location_id', auth()->user()->assignedLocationIds()))
+            ->when($user->isLocationScopedUser(), fn ($query) => $query->whereIn('location_id', $user->assignedLocationIds()))
+            ->when($user->hasRole('finance') && ! $user->hasRole('super_admin') && ! $user->hasRole('management'), fn ($query) => $query->whereHas('location', fn ($locations) => $locations->where('type', Location::TYPE_OUTLET)))
             ->latest()->paginate(15);
         return view('inventory.stock-disposals.index', compact('disposals'));
     }
@@ -48,7 +82,7 @@ class StockDisposalController extends Controller
             'locations' => Location::where('is_active', true)->when($user->isLocationScopedUser(), fn ($query) => $query->whereIn('id', $locationIds))->orderBy('name')->get(),
             'products' => Product::where('is_active', true)->with('unit')->orderBy('name')->get(),
             'invoices' => PurchaseInvoice::with('supplier')->where('status', 'accepted')->whereNotNull('purchase_order_id')
-                ->when($user->isWarehouseStaff(), fn ($query) => $query->whereHas('order', fn ($orders) => $orders->whereIn('location_id', $locationIds)))
+                ->when($user->isLocationScopedUser(), fn ($query) => $query->whereHas('order', fn ($orders) => $orders->whereIn('location_id', $locationIds)))
                 ->latest()->get(),
             'batches' => StockInItem::with(['stockIn.location', 'product.unit'])->whereHas('stockIn', fn ($query) => $query->where('status', 'approved')->when($user->isLocationScopedUser(), fn ($sub) => $sub->whereIn('location_id', $locationIds)))->latest()->get(),
         ]);
@@ -69,9 +103,9 @@ class StockDisposalController extends Controller
             'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
         ]);
         $this->assertLocationScope((int) $data['location_id']);
-        if (auth()->user()->isWarehouseStaff() && ! empty($data['purchase_invoice_id'])) {
+        if (auth()->user()->isLocationScopedUser() && ! empty($data['purchase_invoice_id'])) {
             abort_unless(PurchaseInvoice::whereKey($data['purchase_invoice_id'])
-                ->whereHas('order', fn ($orders) => $orders->whereIn('location_id', auth()->user()->assignedWarehouseLocationIds()))
+                ->whereHas('order', fn ($orders) => $orders->whereIn('location_id', auth()->user()->assignedLocationIds()))
                 ->exists(), 403);
         }
 
@@ -106,6 +140,8 @@ class StockDisposalController extends Controller
     {
         abort_unless($this->canView(), 403);
         $disposal = $stockDisposal->load(['location', 'invoice', 'creator', 'reviewer', 'items.product.unit', 'items.batch.stockIn', 'items.supplierResolutions.recorder', 'items.supplierResolutions.replacementReceipt']);
+        abort_unless($disposal->location, 404);
+        abort_unless($this->canViewAtLocation($disposal->location), 403);
         $this->assertLocationScope((int) $disposal->location_id);
         $replacementReceipts = collect();
         if ($disposal->type === 'supplier_return' && $disposal->invoice) {
@@ -118,7 +154,7 @@ class StockDisposalController extends Controller
         }
         return view('inventory.stock-disposals.show', [
             'disposal' => $disposal,
-            'canApprove' => $this->canApprove() && (int) $stockDisposal->created_by !== (int) auth()->id(),
+            'canApprove' => $this->canApproveAtLocation($disposal->location) && (int) $stockDisposal->created_by !== (int) auth()->id(),
             'canResolve' => $this->canResolve(),
             'replacementReceipts' => $replacementReceipts,
         ]);
@@ -144,7 +180,8 @@ class StockDisposalController extends Controller
 
     public function approve(Request $request, StockDisposal $stockDisposal, StockDisposalService $service): RedirectResponse
     {
-        abort_unless($this->canApprove(), 403);
+        $stockDisposal->loadMissing('location');
+        abort_unless($stockDisposal->location && $this->canApproveAtLocation($stockDisposal->location), 403);
         $this->assertLocationScope((int) $stockDisposal->location_id);
         $data = $request->validate(['review_note' => ['nullable', 'string', 'max:5000']]);
         $service->approve($stockDisposal, $data['review_note'] ?? null);
@@ -153,7 +190,8 @@ class StockDisposalController extends Controller
 
     public function reject(Request $request, StockDisposal $stockDisposal, StockDisposalService $service): RedirectResponse
     {
-        abort_unless($this->canApprove(), 403);
+        $stockDisposal->loadMissing('location');
+        abort_unless($stockDisposal->location && $this->canApproveAtLocation($stockDisposal->location), 403);
         $this->assertLocationScope((int) $stockDisposal->location_id);
         $data = $request->validate(['review_note' => ['required', 'string', 'min:3', 'max:5000']]);
         $service->reject($stockDisposal, $data['review_note']);

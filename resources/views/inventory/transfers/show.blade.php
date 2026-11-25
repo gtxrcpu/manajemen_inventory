@@ -2,7 +2,7 @@
 @php
     $pageTitle = 'Detail Transfer '.$transfer->reference;
     $statusMap = [
-        'pending_approval'            => ['label' => 'Menunggu Persetujuan PIC Gudang', 'style' => 'bg-amber-50 text-amber-900 border border-amber-200'],
+        'pending_approval'            => ['label' => 'Menunggu Persetujuan SPV Gudang', 'style' => 'bg-amber-50 text-amber-900 border border-amber-200'],
         'in_transit'                  => ['label' => 'Dalam Perjalanan',          'style' => 'bg-blue-50 text-blue-700 border border-blue-200'],
         'partially_received'          => ['label' => 'Diterima Sebagian',         'style' => 'bg-amber-50 text-amber-800 border border-amber-200'],
         'discrepancy_open'            => ['label' => 'Discrepancy terbuka',       'style' => 'bg-rose-50 text-rose-800 border border-rose-200'],

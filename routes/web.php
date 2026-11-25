@@ -88,7 +88,9 @@ Route::middleware(['auth', 'permission:app.access', 'private.nocache', 'location
         Route::post('/{stockTransfer}/eta', [StockTransferController::class, 'updateEta'])->whereNumber('stockTransfer')->name('eta');
         Route::get('/requests/create', [StockTransferController::class, 'createRequest'])->name('requests.create');
         Route::post('/requests', [StockTransferController::class, 'storeRequest'])->name('requests.store');
-        Route::patch('/requests/{stockTransferRequest}/pick', [StockTransferController::class, 'storePick'])->whereNumber('stockTransferRequest')->name('requests.pick');
+        Route::get('/requests/{stockTransferRequest}/market-request', [StockTransferController::class, 'marketRequest'])->whereNumber('stockTransferRequest')->name('requests.market-request');
+        Route::post('/requests/{stockTransferRequest}/fulfill', [StockTransferController::class, 'fulfillOutletRequest'])->middleware('permission:transfer.approve')->whereNumber('stockTransferRequest')->name('requests.fulfill');
+        Route::post('/requests/{stockTransferRequest}/purchase-shortage', [StockTransferController::class, 'requestPurchaseForOutletShortage'])->middleware('permission:transfer.approve')->whereNumber('stockTransferRequest')->name('requests.purchase-shortage');
         Route::get('/{stockTransfer}', [StockTransferController::class, 'show'])->whereNumber('stockTransfer')->name('show');
         Route::post('/{stockTransfer}/receive', [StockTransferController::class, 'receive'])->whereNumber('stockTransfer')->name('receive');
         Route::post('/{stockTransfer}/discrepancies/{transferItem}/resolve', [StockTransferController::class, 'resolveDiscrepancy'])
@@ -102,6 +104,8 @@ Route::middleware(['auth', 'permission:app.access', 'private.nocache', 'location
     Route::prefix('purchasing')->name('purchasing.')->group(function () {
         Route::get('/', [PurchasingController::class, 'index'])->name('index');
         Route::get('/requests/create', [PurchasingController::class, 'createRequest'])->name('requests.create');
+        Route::get('/requests/from-outlet/{stockTransferRequest}/create', [PurchasingController::class, 'createRequestFromOutletTransfer'])->whereNumber('stockTransferRequest')->name('requests.from-outlet.create');
+        Route::post('/requests/from-outlet/{stockTransferRequest}', [PurchasingController::class, 'storeRequestFromOutletTransfer'])->whereNumber('stockTransferRequest')->name('requests.from-outlet.store');
         Route::post('/requests', [PurchasingController::class, 'storeRequest'])->name('requests.store');
         Route::get('/requests/estimate', [PurchasingController::class, 'estimateRequestItem'])->name('requests.estimate');
         Route::get('/requests/{purchaseRequest}/edit', [PurchasingController::class, 'editRequest'])->whereNumber('purchaseRequest')->name('requests.edit');
@@ -131,6 +135,7 @@ Route::middleware(['auth', 'permission:app.access', 'private.nocache', 'location
         Route::post('/{purchaseInvoice}/review', [PurchaseInvoiceController::class, 'review'])->whereNumber('purchaseInvoice')->name('review');
         Route::post('/{purchaseInvoice}/payments', [PurchaseInvoiceController::class, 'recordPayment'])->whereNumber('purchaseInvoice')->name('payments.store');
         Route::post('/{purchaseInvoice}/payments/{payment}/reverse', [PurchaseInvoiceController::class, 'reversePayment'])->whereNumber('purchaseInvoice')->whereNumber('payment')->name('payments.reverse');
+        Route::get('/{purchaseInvoice}/payments/{payment}/evidence', [PurchaseInvoiceController::class, 'paymentEvidence'])->whereNumber('purchaseInvoice')->whereNumber('payment')->name('payments.evidence');
         Route::post('/{purchaseInvoice}/link-receipts', [PurchaseInvoiceController::class, 'linkReceipts'])->whereNumber('purchaseInvoice')->name('receipts.link');
         Route::get('/{purchaseInvoice}/document', [PurchaseInvoiceController::class, 'document'])->whereNumber('purchaseInvoice')->name('document');
     });

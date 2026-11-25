@@ -155,37 +155,54 @@ class PurchaseInvoiceService
         });
     }
 
-    public function recordPayment(PurchaseInvoice $invoice, array $data): PurchaseInvoicePayment
+    public function recordPayment(PurchaseInvoice $invoice, array $data, ?UploadedFile $evidence = null): PurchaseInvoicePayment
     {
-        return DB::transaction(function () use ($invoice, $data) {
-            $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
-            if ($invoice->status !== 'accepted') {
-                throw ValidationException::withMessages([
-                    'invoice' => 'Pembayaran hanya dapat dicatat setelah Finance menerima invoice.',
+        $evidencePath = $evidence?->store('purchase-invoice-payments', 'local');
+
+        try {
+            return DB::transaction(function () use ($invoice, $data, $evidence, $evidencePath) {
+                $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+                if ($invoice->status !== 'accepted') {
+                    throw ValidationException::withMessages([
+                        'invoice' => 'Pembayaran hanya dapat dicatat setelah Finance menerima invoice.',
+                    ]);
+                }
+                $paidCents = $this->netPaidCents($invoice);
+                $amountCents = (int) round((float) $data['amount'] * 100);
+                $totalCents = (int) round((float) $invoice->document_total * 100);
+                if ($amountCents <= 0 || $paidCents + $amountCents > $totalCents) {
+                    throw ValidationException::withMessages([
+                        'amount' => 'Jumlah pembayaran harus positif dan tidak boleh melebihi sisa tagihan.',
+                    ]);
+                }
+
+                $payment = $invoice->payments()->create($data + [
+                    'entry_type' => 'payment',
+                    'evidence_path' => $evidencePath,
+                    'evidence_name' => $evidence?->getClientOriginalName(),
+                    'evidence_mime' => $evidence?->getMimeType(),
+                    'recorded_by' => auth()->id(),
                 ]);
-            }
-            $paidCents = $this->netPaidCents($invoice);
-            $amountCents = (int) round((float) $data['amount'] * 100);
-            $totalCents = (int) round((float) $invoice->document_total * 100);
-            if ($amountCents <= 0 || $paidCents + $amountCents > $totalCents) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Jumlah pembayaran harus positif dan tidak boleh melebihi sisa tagihan.',
+                $this->auditLogger->record('purchase_invoice.payment_recorded', $invoice, [
+                    'payment_id' => $payment->id,
+                    'paid_at' => $payment->paid_at->toDateString(),
+                    'amount' => $payment->amount,
+                    'method' => $payment->method,
+                    'reference' => $payment->reference,
+                    'evidence_name' => $payment->evidence_name,
+                    'paid_total_before' => $paidCents / 100,
+                    'paid_total_after' => ($paidCents + $amountCents) / 100,
                 ]);
+
+                return $payment;
+            });
+        } catch (\Throwable $exception) {
+            if ($evidencePath) {
+                Storage::disk('local')->delete($evidencePath);
             }
 
-            $payment = $invoice->payments()->create($data + ['entry_type' => 'payment', 'recorded_by' => auth()->id()]);
-            $this->auditLogger->record('purchase_invoice.payment_recorded', $invoice, [
-                'payment_id' => $payment->id,
-                'paid_at' => $payment->paid_at->toDateString(),
-                'amount' => $payment->amount,
-                'method' => $payment->method,
-                'reference' => $payment->reference,
-                'paid_total_before' => $paidCents / 100,
-                'paid_total_after' => ($paidCents + $amountCents) / 100,
-            ]);
-
-            return $payment;
-        });
+            throw $exception;
+        }
     }
 
     public function reversePayment(PurchaseInvoice $invoice, PurchaseInvoicePayment $payment, string $reason): PurchaseInvoicePayment

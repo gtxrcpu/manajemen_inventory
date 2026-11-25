@@ -239,7 +239,7 @@ Dokumen ini melengkapi `technolife-inventory-roadmap-v3.md`, `technolife-invento
 - [x] Perubahan role/permission, profil, status aktif, dan assignment mencatat actor serta before/after yang relevan.
 - [ ] UAT seluruh role untuk view/create/edit/submit/approve/reject/export dan akses lintas outlet.
 
-**Keputusan assignment:** akun pengganti tetap harus memiliki role `pic_outlet`; assignment hanya menambah akses outlet selama jadwalnya. PIC utama tetap menjadi PIC utama dan satu PIC tidak dapat ditugaskan menggantikan dua outlet secara bersamaan. Perubahan atau pencabutan role PIC utama langsung menghentikan scope assignment yang terkait.
+**Keputusan assignment:** akun pengganti tetap harus memiliki role `picoutlet`; assignment hanya menambah akses outlet selama jadwalnya. PIC utama tetap menjadi PIC utama dan satu PIC tidak dapat ditugaskan menggantikan dua outlet secara bersamaan. Perubahan atau pencabutan role PIC utama langsung menghentikan scope assignment yang terkait.
 
 **Kriteria implementasi:** direct URL dan request backend memakai scope assignment efektif; perubahan assignment dapat ditelusuri. UAT lintas role/outlet masih menjadi gerbang sebelum rollout.
 

@@ -52,7 +52,7 @@ class PicSubstituteAssignmentController extends Controller
 
     private function formOptions(): array
     {
-        $pics = User::query()->where('is_active', true)->whereHas('roles', fn ($roles) => $roles->where('name', 'pic_outlet'))->orderBy('name')->get(['id', 'name', 'email', 'location_id']);
+        $pics = User::query()->where('is_active', true)->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))->orderBy('name')->get(['id', 'name', 'email', 'location_id']);
 
         return [
             'locations' => Location::where('type', Location::TYPE_OUTLET)->where('is_active', true)->orderBy('name')->get(['id', 'name']),

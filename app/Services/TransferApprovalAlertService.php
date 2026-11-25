@@ -55,7 +55,7 @@ class TransferApprovalAlertService
     {
         return User::query()->where('is_active', true)->whereNotNull('whatsapp_phone')
             ->where('location_id', $locationId)
-            ->whereHas('roles', fn ($roles) => $roles->where('name', 'pic_warehouse'))
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'spvgudang'))
             ->get(['name', 'whatsapp_phone'])->map(fn (User $user) => [
                 'name' => $user->name,
                 'whatsapp_phone' => $user->whatsapp_phone,

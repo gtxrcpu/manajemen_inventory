@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 class InventoryReportService
 {
-    public const TYPES = ['stock', 'stock_in', 'stock_out', 'opname', 'adjustment', 'movements', 'expiry', 'purchasing'];
+    public const TYPES = ['stock', 'stock_in', 'stock_out', 'opname', 'kpi', 'adjustment', 'movements', 'expiry', 'purchasing'];
 
     public function definition(string $type): array
     {
@@ -29,6 +29,8 @@ class InventoryReportService
                 'product' => 'Produk', 'sku' => 'SKU', 'category' => 'Kategori', 'location' => 'Lokasi', 'batch' => 'Nomor Batch', 'quantity' => 'Sisa', 'quarantined' => 'Karantina', 'available' => 'Tersedia', 'unit' => 'Satuan', 'expiry' => 'Kedaluwarsa', 'age_days' => 'Umur Stok (hari)', 'status' => 'Status']],
             'purchasing' => ['label' => 'Pengadaan', 'date' => true, 'columns' => [
                 'date' => 'Tanggal PO', 'reference' => 'Referensi PO', 'request' => 'Referensi PR', 'status' => 'Status', 'supplier' => 'Supplier', 'product' => 'Produk', 'sku' => 'SKU', 'category' => 'Kategori', 'location' => 'Lokasi', 'quantity' => 'Jumlah', 'unit' => 'Satuan', 'unit_price' => 'Harga Satuan', 'line_total' => 'Subtotal', 'user' => 'Dibuat Oleh']],
+            'kpi' => ['label' => 'KPI Operasional', 'date' => true, 'columns' => [
+                'group' => 'Kelompok', 'name' => 'Metrik / Lokasi / SKU', 'value' => 'Nilai', 'detail' => 'Rincian', 'status' => 'Status']],
             default => abort(404),
         };
     }

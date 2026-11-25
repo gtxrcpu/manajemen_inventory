@@ -58,14 +58,14 @@
         </div>
         @include('purchase-invoices._payment-ledger', ['invoice' => $invoice, 'canPay' => $canPay])
         @if($canPay && $outstanding > 0.005)
-            <form method="POST" action="{{ route('purchase-invoices.payments.store',$invoice) }}" class="space-y-2 border-t border-gray-100 pt-3">
+            <form method="POST" enctype="multipart/form-data" action="{{ route('purchase-invoices.payments.store',$invoice) }}" class="space-y-2 border-t border-gray-100 pt-3">
                 @csrf
                 <p class="text-xs font-semibold text-gray-700">Catat Pembayaran Baru</p>
                 <label class="block text-xs text-gray-600">Tanggal
                     <input required type="date" name="paid_at" value="{{ now()->toDateString() }}" class="mt-1 w-full rounded-lg border border-gray-300 p-2 text-xs">
                 </label>
                 <label class="block text-xs text-gray-600">Jumlah (maks. Rp {{ number_format($outstanding, 2, ',', '.') }})
-                    <input required type="number" min="0.01" max="{{ number_format($outstanding, 2, '.', '') }}" step="0.01" name="amount" class="mt-1 w-full rounded-lg border border-gray-300 p-2 text-xs font-semibold">
+                    <input required type="text" inputmode="numeric" data-thousands-input data-max="{{ number_format($outstanding, 2, '.', '') }}" name="amount" class="mt-1 w-full rounded-lg border border-gray-300 p-2 text-xs font-semibold">
                 </label>
                 <label class="block text-xs text-gray-600">Metode
                     <select name="method" class="mt-1 w-full rounded-lg border border-gray-300 p-2 text-xs">
@@ -77,6 +77,10 @@
                 <label class="block text-xs text-gray-600">Referensi / No Bukti
                     <textarea name="reference" rows="1" maxlength="120" placeholder="No transfer / resi" class="mt-1 w-full rounded-lg border border-gray-300 p-2 text-xs"></textarea>
                 </label>
+                <label class="block text-xs text-gray-600">Lampiran bukti pembayaran (opsional, PDF/JPG/PNG/WebP, maks. 5 MB)
+                    <input type="file" name="evidence" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-lg border border-gray-300 p-2 text-xs">
+                </label>
+                @error('evidence')<p class="text-xs text-rose-700" role="alert">{{ $message }}</p>@enderror
                 <button class="w-full rounded-xl bg-primary py-2.5 text-xs font-semibold text-white shadow-sm">Catat pembayaran</button>
             </form>
         @endif
@@ -125,18 +129,7 @@
         </section>
     @endif
 
-    <details class="rounded-xl border border-gray-200 bg-white p-4">
-        <summary class="cursor-pointer text-sm font-semibold text-gray-700">Riwayat perubahan ({{ $auditTrail->count() }})</summary>
-        <div class="mt-3 space-y-3">
-            @foreach($auditTrail as $entry)
-                <div class="border-t border-gray-100 pt-3 text-xs">
-                    <p class="font-semibold text-gray-800">{{ str_replace(['purchase_invoice.','_'],['',' '],$entry->action) }} &middot; {{ $entry->actor?->name ?? 'Pengguna dihapus' }}</p>
-                    <p class="text-gray-400 mt-0.5">{{ $entry->created_at->format('d M Y H:i:s') }}</p>
-                    <pre class="mt-2 overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-2 text-[10px] text-gray-600">{{ json_encode($entry->changes, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                </div>
-            @endforeach
-        </div>
-    </details>
+    @include('purchase-invoices._activity-timeline', ['invoice' => $invoice, 'auditTrail' => $auditTrail])
 
     @if($canManage && in_array($invoice->status,['draft','revision_required']))
         <div class="flex gap-2">
@@ -178,14 +171,14 @@
 @endsection
 
 @section('desktop-content')
-<section class="mx-auto max-w-6xl space-y-5">
+<section class="mx-auto w-full max-w-screen-2xl space-y-5 px-2 xl:px-4">
     <a href="{{ route('purchase-invoices.index') }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#DC143C] hover:underline">&larr; Daftar faktur</a>
     
     @if(session('status'))
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{{ session('status') }}</div>
     @endif
 
-    <div class="grid gap-5 lg:grid-cols-[1.4fr_0.8fr]">
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,0.9fr)] 2xl:gap-7">
         <section class="space-y-5">
             <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs space-y-4">
                 <div class="flex items-start justify-between">
@@ -271,14 +264,14 @@
                     @include('purchase-invoices._payment-ledger', ['invoice' => $invoice, 'canPay' => $canPay])
                 </div>
                 @if($canPay && $outstanding > 0.005)
-                    <form method="POST" action="{{ route('purchase-invoices.payments.store',$invoice) }}" class="space-y-3 border-t border-gray-100 pt-3">
+                    <form method="POST" enctype="multipart/form-data" action="{{ route('purchase-invoices.payments.store',$invoice) }}" class="space-y-3 border-t border-gray-100 pt-3">
                         @csrf
                         <p class="text-xs font-semibold text-gray-800">Catat Pembayaran Baru</p>
                         <label class="block text-xs text-gray-600">Tanggal
                             <input required type="date" name="paid_at" value="{{ now()->toDateString() }}" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-xs">
                         </label>
                         <label class="block text-xs text-gray-600">Jumlah (maks. Rp {{ number_format($outstanding, 2, ',', '.') }})
-                            <input required type="number" min="0.01" max="{{ number_format($outstanding, 2, '.', '') }}" step="0.01" name="amount" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-xs font-semibold">
+                            <input required type="text" inputmode="numeric" data-thousands-input data-max="{{ number_format($outstanding, 2, '.', '') }}" name="amount" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-xs font-semibold">
                         </label>
                         <label class="block text-xs text-gray-600">Metode
                             <select name="method" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-xs">
@@ -290,6 +283,10 @@
                         <label class="block text-xs text-gray-600">Referensi
                             <input name="reference" maxlength="120" placeholder="No transfer / resi" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-xs">
                         </label>
+                        <label class="block text-xs text-gray-600">Lampiran bukti pembayaran (opsional, PDF/JPG/PNG/WebP, maks. 5 MB)
+                            <input type="file" name="evidence" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" class="mt-1 block w-full rounded-lg border border-gray-300 p-2 text-xs">
+                        </label>
+                        @error('evidence')<p class="text-xs text-rose-700" role="alert">{{ $message }}</p>@enderror
                         <button class="w-full rounded-xl bg-[#DC143C] p-2.5 text-sm font-semibold text-white hover:bg-red-700 shadow-sm transition">Catat pembayaran</button>
                     </form>
                 @endif
@@ -316,19 +313,6 @@
                     </div>
                 @endif
             </div>
-
-            <details class="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs">
-                <summary class="cursor-pointer font-semibold text-sm text-gray-700 select-none">Riwayat perubahan ({{ $auditTrail->count() }})</summary>
-                <div class="mt-3 space-y-3">
-                    @foreach($auditTrail as $entry)
-                        <div class="border-t border-gray-100 pt-3 text-xs">
-                            <p class="font-semibold text-gray-800">{{ str_replace(['purchase_invoice.','_'],['',' '],$entry->action) }}</p>
-                            <p class="mt-0.5 text-gray-400">{{ $entry->actor?->name ?? 'Pengguna dihapus' }} &middot; {{ $entry->created_at->format('d M Y H:i:s') }}</p>
-                            <pre class="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-[10px] text-gray-600">{{ json_encode($entry->changes, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
-                        </div>
-                    @endforeach
-                </div>
-            </details>
 
             @if($canManage && in_array($invoice->status,['draft','revision_required']))
                 <div class="flex gap-2">
@@ -371,5 +355,18 @@
             </div>
         </aside>
     </div>
+    @include('purchase-invoices._activity-timeline', ['invoice' => $invoice, 'auditTrail' => $auditTrail])
 </section>
+<script>
+document.querySelectorAll('[data-thousands-input]').forEach((input) => {
+    const format = () => {
+        const digits = input.value.replace(/\D/g, '');
+        input.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+    };
+    input.addEventListener('input', format);
+    input.closest('form')?.addEventListener('submit', () => {
+        input.value = input.value.replace(/\D/g, '');
+    });
+});
+</script>
 @endsection

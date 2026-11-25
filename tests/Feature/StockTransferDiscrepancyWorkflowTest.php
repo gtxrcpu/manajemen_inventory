@@ -36,9 +36,9 @@ class StockTransferDiscrepancyWorkflowTest extends TestCase
         $this->warehouse = Location::create(['code' => 'WH-TRF', 'name' => 'Gudang Transfer', 'type' => 'warehouse', 'is_active' => true]);
         $this->staff->update(['location_id' => $this->warehouse->id]);
         $this->outlet = Location::create(['code' => 'OT-TRF', 'name' => 'Outlet Transfer', 'type' => 'outlet', 'is_active' => true]);
-        $this->pic = $this->userWithRole('pic_outlet');
+        $this->pic = $this->userWithRole('picoutlet');
         $this->pic->update(['location_id' => $this->outlet->id]);
-        $this->warehousePic = $this->userWithRole('pic_warehouse');
+        $this->warehousePic = $this->userWithRole('spvgudang');
         $this->warehousePic->update(['location_id' => $this->warehouse->id]);
         $category = Category::create(['name' => 'Kategori Transfer', 'is_active' => true]);
         $unit = Unit::create(['name' => 'Unit Transfer', 'symbol' => 'ut', 'is_active' => true]);
@@ -63,7 +63,7 @@ class StockTransferDiscrepancyWorkflowTest extends TestCase
         ])->assertRedirect();
 
         $transfer = StockTransfer::where('reference', $reference)->firstOrFail();
-        $this->assertTrue($this->warehousePic->hasRole('pic_warehouse'));
+        $this->assertTrue($this->warehousePic->hasRole('spvgudang'));
         $this->assertTrue($this->warehousePic->hasPermissionTo('transfer.approve'));
         $this->assertTrue($this->warehousePic->hasPermissionTo('app.access'));
         $this->assertSame((int) $this->warehouse->id, (int) $this->warehousePic->location_id);

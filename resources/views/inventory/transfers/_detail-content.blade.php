@@ -44,9 +44,15 @@
         </div>
     </header>
 
+    @php
+        $displayItemCount = $canReceive ? $transfer->items->pluck('product_id')->unique()->count() : $transfer->items->count();
+        $displayCompletedCount = $canReceive
+            ? $transfer->items->groupBy('product_id')->filter(fn ($items) => $items->every(fn ($item) => (float) $item->received_quantity + 0.0005 >= (float) $item->quantity))->count()
+            : $completedItemLines;
+    @endphp
     <div class="grid grid-cols-3 border-b border-slate-200 bg-[#FAF9F7]">
-        <div class="px-4 py-3 sm:px-7"><p class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Baris barang</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $transfer->items->count() }}</p></div>
-        <div class="border-x border-slate-200 px-4 py-3 sm:px-7"><p class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Selesai diterima</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $completedItemLines }} <span class="text-xs font-normal text-slate-500">dari {{ $transfer->items->count() }} baris</span></p></div>
+        <div class="px-4 py-3 sm:px-7"><p class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">{{ $canReceive ? 'Produk' : 'Baris barang' }}</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $displayItemCount }}</p></div>
+        <div class="border-x border-slate-200 px-4 py-3 sm:px-7"><p class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Selesai diterima</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $displayCompletedCount }} <span class="text-xs font-normal text-slate-500">dari {{ $displayItemCount }} {{ $canReceive ? 'produk' : 'baris' }}</span></p></div>
         <div class="px-4 py-3 sm:px-7"><p class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Bukti penerimaan</p><p class="mt-1 text-sm font-semibold text-slate-900">{{ $transfer->receipts->count() }} <span class="text-xs font-normal text-slate-500">catatan</span></p></div>
     </div>
 
@@ -58,14 +64,14 @@
 
     <dl class="grid grid-cols-2 border-t border-slate-200 bg-white sm:grid-cols-3">
         <div class="border-b border-r border-slate-100 px-5 py-3 sm:px-7"><dt class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Disiapkan oleh</dt><dd class="mt-1 text-xs font-semibold text-slate-800">{{ $transfer->preparedBy?->name ?? $transfer->dispatcher?->name ?? 'Pengguna' }}</dd></div>
-        <div class="border-b border-slate-100 px-5 py-3 sm:border-r sm:px-7"><dt class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">PIC gudang</dt><dd class="mt-1 text-xs font-semibold {{ $transfer->approver ? 'text-slate-800' : ($transfer->status === 'pending_approval' ? 'text-amber-800' : 'text-slate-500') }}">{{ $transfer->approver?->name ?? ($transfer->status === 'pending_approval' ? 'Menunggu persetujuan' : 'Belum tercatat') }}</dd></div>
+        <div class="border-b border-slate-100 px-5 py-3 sm:border-r sm:px-7"><dt class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">SPV Gudang</dt><dd class="mt-1 text-xs font-semibold {{ $transfer->approver ? 'text-slate-800' : ($transfer->status === 'pending_approval' ? 'text-amber-800' : 'text-slate-500') }}">{{ $transfer->approver?->name ?? ($transfer->status === 'pending_approval' ? 'Menunggu persetujuan' : 'Belum tercatat') }}</dd></div>
         <div class="col-span-2 px-5 py-3 sm:col-span-1 sm:px-7"><dt class="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Waktu persetujuan</dt><dd class="mt-1 text-xs font-semibold text-slate-800">{{ $transfer->approved_at ? $transfer->approved_at->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB' : 'Belum disetujui' }}</dd></div>
     </dl>
 
     @if($transfer->status === 'pending_approval' && $canApprove)
         <div class="border-t border-amber-200 bg-[#FBF7EE] px-5 py-4 sm:px-7">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-start gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-white text-amber-800"><span class="material-symbols-outlined text-[19px]">approval</span></span><div><p class="text-sm font-semibold text-slate-900">Persetujuan PIC Gudang diperlukan</p><p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">Periksa outlet tujuan dan jumlah pada rincian barang. Stok gudang baru dikurangi setelah transfer disetujui.</p></div></div>
+            <div class="flex items-start gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-300 bg-white text-amber-800"><span class="material-symbols-outlined text-[19px]">approval</span></span><div><p class="text-sm font-semibold text-slate-900">Persetujuan SPV Gudang diperlukan</p><p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">Periksa outlet tujuan dan jumlah pada rincian barang. Stok gudang baru dikurangi setelah transfer disetujui.</p></div></div>
             <form method="POST" action="{{ route('inventory.transfers.approve', $transfer) }}" class="sm:shrink-0" data-confirm-title="Setujui transfer ini?" data-confirm-message="Persetujuan akan mengurangi stok gudang dan mengubah transfer menjadi dalam perjalanan." data-confirm-button="Setujui & kirim">
                 @csrf
                 <label class="mb-2 block text-left text-[10px] font-semibold text-slate-700">Estimasi waktu tiba di outlet <span class="text-[#DC143C]">*</span>
@@ -76,7 +82,7 @@
             </div>
         </div>
     @elseif($transfer->status === 'pending_approval')
-        <div class="flex items-center gap-3 border-t border-amber-200 bg-[#FBF7EE] px-5 py-4 text-xs text-amber-950 sm:px-7"><span class="material-symbols-outlined text-[18px]">schedule</span>Transfer menunggu persetujuan PIC Gudang. Stok gudang belum dikurangi.</div>
+        <div class="flex items-center gap-3 border-t border-amber-200 bg-[#FBF7EE] px-5 py-4 text-xs text-amber-950 sm:px-7"><span class="material-symbols-outlined text-[18px]">schedule</span>Transfer menunggu persetujuan SPV Gudang. Stok gudang belum dikurangi.</div>
     @endif
 </article>
 
@@ -87,7 +93,7 @@
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-700"><span class="material-symbols-outlined">departure_board</span></span>
             <div class="min-w-0 flex-1">
                 <h2 class="text-sm font-semibold text-slate-900">Lengkapi estimasi kedatangan</h2>
-                <p class="mt-1 text-xs leading-relaxed text-slate-600">Transfer ini belum memiliki estimasi tiba. Isi waktunya agar Staff Outlet di lokasi tujuan mendapat informasi pengiriman.</p>
+                <p class="mt-1 text-xs leading-relaxed text-slate-600">Transfer ini belum memiliki estimasi tiba. Isi waktunya agar PIC Outlet di lokasi tujuan mendapat informasi pengiriman.</p>
                 <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
                     <label class="block text-[10px] font-semibold text-slate-700">Perkiraan waktu tiba <span class="text-[#DC143C]">*</span>
                         <input type="datetime-local" name="expected_arrival_at" min="{{ now('Asia/Jakarta')->format('Y-m-d\\TH:i') }}" value="{{ old('expected_arrival_at') }}" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#DC143C] focus:outline-none focus:ring-2 focus:ring-[#DC143C]/10 sm:w-64">
@@ -107,22 +113,35 @@
             <h2 class="mt-1 text-base font-semibold text-slate-900">Rincian barang</h2>
             <p class="mt-1 text-[11px] text-slate-500">{{ $transfer->status === 'pending_approval' ? 'Daftar barang yang diajukan untuk dipindahkan.' : 'Jumlah per produk dalam satuan masing-masing.' }}</p>
         </div>
-        <span class="shrink-0 font-mono text-[10px] text-slate-400">{{ $transfer->items->count() }} BARIS</span>
+        <span class="shrink-0 font-mono text-[10px] text-slate-400">{{ $canReceive ? $transfer->items->pluck('product_id')->unique()->count() : $transfer->items->count() }} {{ $canReceive ? 'PRODUK' : 'BARIS' }}</span>
     </div>
 
     <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
             <thead class="border-b border-slate-200 bg-[#F7F7F5] text-[9px] uppercase tracking-[0.12em] text-slate-500">
                 <tr>
-                    <th class="px-4 py-3 sm:px-7">Produk / batch</th>
+                    <th class="px-4 py-3 sm:px-7">{{ $canReceive ? 'Produk' : 'Produk / batch' }}</th>
                     <th class="px-4 py-3 text-right">{{ $transfer->status === 'pending_approval' ? 'Rencana' : 'Dikirim' }}</th>
                     <th class="px-4 py-3 text-right">Diterima</th>
                     <th class="px-4 py-3 text-right sm:px-7">Sisa</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
+                @if($canReceive)
+                    @foreach($transfer->items->groupBy('product_id') as $productItems)
+                        @php
+                            $item = $productItems->first();
+                            $plannedQuantity = (float) $productItems->sum('quantity');
+                            $receivedQuantity = (float) $productItems->sum('received_quantity');
+                            $remaining = max(0, $plannedQuantity - $receivedQuantity);
+                        @endphp
+                        <tr class="transition-colors hover:bg-[#FCFBF9]"><td class="px-4 py-4 sm:px-7"><p class="text-sm font-semibold text-slate-900">{{ $item->product->name }}</p><p class="mt-1 font-mono text-[10px] text-slate-500">{{ $item->product->sku }}</p></td><td class="whitespace-nowrap px-4 py-4 text-right text-sm font-semibold tabular-nums text-slate-900">{{ \App\Support\QuantityFormatter::format($plannedQuantity) }} <span class="ml-1 text-[10px] font-normal text-slate-400">{{ $item->product->unit->symbol }}</span></td><td class="whitespace-nowrap px-4 py-4 text-right text-sm tabular-nums"><span class="font-semibold {{ $receivedQuantity > 0 ? 'text-emerald-700' : 'text-slate-300' }}">{{ \App\Support\QuantityFormatter::format($receivedQuantity) }}</span></td><td class="whitespace-nowrap px-4 py-4 text-right text-sm tabular-nums sm:px-7"><span class="font-semibold {{ $remaining > 0 ? 'text-amber-700' : 'text-slate-300' }}">{{ \App\Support\QuantityFormatter::format($remaining) }}</span></td></tr>
+                    @endforeach
+                @else
                 @foreach($transfer->items as $item)
-                    @php($remaining = max(0, (float) $item->quantity - (float) $item->received_quantity))
+                    @php
+                        $remaining = max(0, (float) $item->quantity - (float) $item->received_quantity);
+                    @endphp
                     <tr class="transition-colors hover:bg-[#FCFBF9]">
                         <td class="px-4 py-4 sm:px-7">
                             <p class="text-sm font-semibold text-slate-900">{{ $item->product->name }}</p>
@@ -153,6 +172,7 @@
                         </td>
                     </tr>
                 @endforeach
+                @endif
             </tbody>
         </table>
     </div>
@@ -225,34 +245,48 @@
 
 {{-- ═══════════ RECEIVE FORM ═══════════ --}}
 @if(in_array($transfer->status, ['in_transit', 'partially_received', 'discrepancy_open'], true) && $canReceive)
-    <form id="receipt-form" method="POST" action="{{ route('inventory.transfers.receive', $transfer) }}" class="scroll-mt-5 rounded-2xl border border-gray-200 bg-white shadow-xs overflow-hidden">
+    <form id="receipt-form" method="POST" action="{{ route('inventory.transfers.receive', $transfer) }}" class="scroll-mt-24 overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-sm">
         @csrf
-        <div class="border-b border-gray-100 p-5 sm:p-6">
-            <h2 class="font-semibold text-gray-900">Konfirmasi barang diterima</h2>
-            <p class="mt-1 text-xs text-gray-500">Masukkan jumlah aktual per barang. Stok outlet diperbarui dan Staff Gudang menerima kabar setelah konfirmasi ini disimpan.</p>
+        <div class="border-b border-emerald-100 bg-emerald-50/70 px-5 py-4 sm:px-7">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-700"><span class="material-symbols-outlined">inventory</span></span>
+                    <div>
+                        <p class="text-[9px] font-bold uppercase tracking-[0.15em] text-emerald-800">Penerimaan di {{ $transfer->destinationLocation->name }}</p>
+                        <h2 class="mt-0.5 text-base font-semibold text-slate-900">Catat barang yang benar-benar tiba</h2>
+                        <p class="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">Isi jumlah aktual setiap barang. Saldo outlet bertambah setelah formulir disimpan, lalu Staff Gudang mendapat konfirmasi.</p>
+                    </div>
+                </div>
+                <span class="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-emerald-800">{{ $transfer->reference }}</span>
+            </div>
         </div>
 
-        <div class="divide-y divide-gray-100 p-5 sm:p-6 space-y-0">
-            @foreach($transfer->items as $item)
-                @php($remaining = max(0, (float) $item->quantity - (float) $item->received_quantity))
-                <div class="py-3 first:pt-0 last:pb-0">
-                    <label class="block">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-sm font-semibold text-gray-900">{{ $item->product->name }}</span>
-                            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
-                                maks. {{ \App\Support\QuantityFormatter::format($remaining) }} {{ $item->product->unit->symbol }}
-                            </span>
-                        </div>
-                        <input type="number" name="items[{{ $item->id }}]" min="0" max="{{ $remaining }}" step="0.001" value="0"
-                               class="mt-2 w-full rounded-xl border border-gray-300 bg-gray-50/50 p-3 text-sm font-medium text-gray-900 focus:border-[#DC143C] focus:ring-[#DC143C]/20 transition">
+        <div class="space-y-3 p-4 sm:p-6">
+            @foreach($transfer->items->groupBy('product_id') as $productItems)
+                @php
+                    $item = $productItems->first();
+                    $plannedQuantity = (float) $productItems->sum('quantity');
+                    $receivedQuantity = (float) $productItems->sum('received_quantity');
+                    $remaining = max(0, $plannedQuantity - $receivedQuantity);
+                @endphp
+                <div class="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4">
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold text-slate-900">{{ $item->product->name }}</p>
+                        <p class="mt-0.5 text-[10px] text-slate-500"><span class="font-mono">{{ $item->product->sku }}</span><span class="px-1.5 text-slate-300">·</span>Rencana {{ \App\Support\QuantityFormatter::format($plannedQuantity) }} {{ $item->product->unit->symbol }}<span class="px-1.5 text-slate-300">·</span>Sudah diterima {{ \App\Support\QuantityFormatter::format($receivedQuantity) }} {{ $item->product->unit->symbol }}</p>
+                        <p class="mt-1 text-[10px] font-semibold text-amber-800">Sisa yang bisa dicatat: {{ \App\Support\QuantityFormatter::format($remaining) }} {{ $item->product->unit->symbol }}</p>
+                    </div>
+                    <label class="block sm:w-44">
+                        <span class="mb-1 block text-[10px] font-semibold text-slate-700">Jumlah diterima <span class="text-slate-400">({{ $item->product->unit->symbol }})</span></span>
+                        <input type="number" name="received_products[{{ $item->product_id }}]" min="0" max="{{ $remaining }}" step="0.001" value="0" aria-label="Jumlah {{ $item->product->name }} yang diterima"
+                               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold tabular-nums text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15 transition">
                     </label>
                 </div>
             @endforeach
         </div>
 
         @if($transfer->status !== 'discrepancy_open')
-            <div class="border-t border-gray-100 p-5 sm:p-6 space-y-4">
-                <label class="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 p-3 cursor-pointer hover:bg-amber-100/60 transition">
+            <div class="space-y-3 border-t border-slate-100 px-4 py-4 sm:px-6">
+                <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 transition hover:bg-amber-100/60">
                     <input type="checkbox" name="is_final" value="1" class="mt-0.5 rounded border-amber-300 text-amber-600 focus:ring-amber-500">
                     <div>
                         <span class="text-sm font-semibold text-amber-900">Tandai sebagai pemeriksaan final</span>
@@ -260,25 +294,28 @@
                     </div>
                 </label>
 
-                <label class="block text-sm">
+                <label class="block text-xs">
                     <span class="font-semibold text-gray-700">Alasan awal discrepancy</span>
                     <span class="text-xs text-gray-400 ml-1">(wajib jika pemeriksaan final menyisakan barang)</span>
                     <textarea name="discrepancy_reason" rows="2" placeholder="Jelaskan penyebab selisih..."
-                              class="mt-2 w-full rounded-xl border border-gray-300 p-3 text-sm focus:border-[#DC143C] focus:ring-[#DC143C]/20 transition"></textarea>
+                              class="mt-1.5 w-full rounded-lg border border-gray-300 p-3 text-sm focus:border-[#DC143C] focus:outline-none focus:ring-2 focus:ring-[#DC143C]/15 transition"></textarea>
                 </label>
             </div>
         @endif
 
-        <div class="border-t border-gray-100 p-5 sm:p-6 space-y-4">
-            <label class="block text-sm">
-                <span class="font-semibold text-gray-700">Catatan penerimaan</span>
+        <div class="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-4 sm:px-6">
+            <label class="block text-xs">
+                <span class="font-semibold text-gray-700">Catatan penerimaan <span class="font-normal text-gray-400">(opsional)</span></span>
                 <textarea name="notes" rows="2" placeholder="Catatan tambahan..."
-                          class="mt-2 w-full rounded-xl border border-gray-300 p-3 text-sm focus:border-[#DC143C] focus:ring-[#DC143C]/20 transition"></textarea>
+                          class="mt-1.5 w-full rounded-lg border border-gray-300 bg-white p-3 text-sm focus:border-[#DC143C] focus:outline-none focus:ring-2 focus:ring-[#DC143C]/15 transition"></textarea>
             </label>
-            <button class="w-full rounded-xl bg-[#DC143C] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-red-700 transition">
-                <span class="material-symbols-outlined align-middle text-[16px] mr-1">save</span>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="max-w-xl text-[10px] leading-relaxed text-slate-500">Periksa kembali angka aktual. Penerimaan akan dicatat pada stok outlet dan masuk ke riwayat Stock In.</p>
+                <button class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700/25">
+                <span class="material-symbols-outlined text-[17px]">task_alt</span>
                 Konfirmasi penerimaan &amp; perbarui stok
-            </button>
+                </button>
+            </div>
         </div>
     </form>
 @endif

@@ -7,6 +7,9 @@ use App\Models\Location;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\InventoryReportService;
+use App\Services\InventoryKpiReportService;
+use Carbon\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -17,8 +20,11 @@ class ReportController extends Controller
 {
     private function filters(Request $request): array
     {
+        $allLocationsSelected = $request->input('location_id') === 'all';
+        if ($allLocationsSelected) $request->merge(['location_id' => null]);
         $filters = $request->validate([
             'report' => ['nullable', Rule::in(InventoryReportService::TYPES)],
+            'period' => ['nullable', Rule::in(['this_month', 'last_7_days', 'last_30_days', 'last_month', 'custom'])],
             'date_from' => ['nullable', 'date'],
             'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
@@ -31,6 +37,7 @@ class ReportController extends Controller
         if ($request->user()->isLocationScopedUser()) {
             $locationIds = $request->user()->assignedLocationIds();
             abort_unless($locationIds, 403, 'Akun operasional belum memiliki lokasi aktif yang ditugaskan.');
+            abort_if($allLocationsSelected, 403, 'Akun ini hanya dapat melihat lokasi penugasannya.');
             if (! empty($filters['location_id'])) {
                 abort_unless(in_array((int) $filters['location_id'], $locationIds, true), 403);
             } else {
@@ -38,8 +45,27 @@ class ReportController extends Controller
                     ? (int) $request->user()->location_id
                     : $locationIds[0];
             }
+        } elseif ($allLocationsSelected && ($filters['report'] ?? null) === 'kpi') {
+            $filters['location_id'] = 'all';
+        } elseif (($filters['report'] ?? null) === 'kpi' && empty($filters['location_id'])) {
+            $filters['location_id'] = 'all';
         } elseif (empty($filters['location_id'])) {
             $filters['location_id'] = $request->session()->get('selected_location_id');
+        }
+
+        if (($filters['report'] ?? null) === 'kpi') {
+            $now = Carbon::now('Asia/Jakarta');
+            $period = $filters['period'] ?? 'this_month';
+            [$from, $to] = match ($period) {
+                'last_7_days' => [$now->copy()->subDays(6)->toDateString(), $now->toDateString()],
+                'last_30_days' => [$now->copy()->subDays(29)->toDateString(), $now->toDateString()],
+                'last_month' => [$now->copy()->subMonthNoOverflow()->startOfMonth()->toDateString(), $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString()],
+                'custom' => [$filters['date_from'] ?? $now->copy()->startOfMonth()->toDateString(), $filters['date_to'] ?? $now->toDateString()],
+                default => [$now->copy()->startOfMonth()->toDateString(), $now->toDateString()],
+            };
+            $filters['period'] = $period;
+            $filters['date_from'] = $from;
+            $filters['date_to'] = $to;
         }
 
         return $filters;
@@ -48,27 +74,41 @@ class ReportController extends Controller
     private function authorizeType(Request $request, string $type): void
     {
         abort_unless($request->user()->hasPermissionTo('reports.view'), 403);
+        if ($request->user()->hasRole('finance')) {
+            abort_unless($type === 'kpi', 403);
+        }
         if ($request->user()->hasRole('purchasing')) {
             abort_unless(in_array($type, ['stock', 'opname'], true), 403);
         }
+        if ($type === 'kpi') {
+            abort_unless($request->user()->hasRole('super_admin') || $request->user()->hasRole('management')
+                || $request->user()->hasRole('finance') || $request->user()->hasRole('spvgudang')
+                || $request->user()->hasRole('picoutlet'), 403);
+        }
         if ($type === 'purchasing') {
             abort_unless($request->user()->hasRole('super_admin') || $request->user()->hasRole('management')
-                || $request->user()->hasRole('finance') || $request->user()->hasRole('purchasing'), 403);
+                || $request->user()->hasRole('purchasing'), 403);
         }
         if ($request->user()->isLocationScopedUser()) {
             abort_unless($request->user()->assignedLocationIds(), 403, 'Akun operasional belum memiliki lokasi aktif yang ditugaskan.');
         }
     }
 
-    public function index(Request $request, InventoryReportService $reports): View
+    public function index(Request $request, InventoryReportService $reports, InventoryKpiReportService $kpiReports): View
     {
         $filters = $this->filters($request);
         $type = $filters['report'] ?? 'stock';
         $this->authorizeType($request, $type);
         $definition = $reports->definition($type);
-        $query = $reports->query($type, $filters, $request->user());
-        $rows = $query->paginate(25)->withQueryString();
-        $picLocation = $request->user()->isLocationScopedUser() ? Location::find($filters['location_id']) : null;
+        $kpiData = null;
+        if ($type === 'kpi') {
+            $kpiData = $kpiReports->build($filters, $request->user());
+            $rows = new LengthAwarePaginator(collect(), 0, 25);
+        } else {
+            $query = $reports->query($type, $filters, $request->user());
+            $rows = $query->paginate(25)->withQueryString();
+        }
+        $picLocation = $request->user()->isLocationScopedUser() && ($filters['location_id'] ?? null) !== 'all' ? Location::find($filters['location_id']) : null;
 
         return view('reports.index', [
             'reportType' => $type,
@@ -76,10 +116,12 @@ class ReportController extends Controller
             'columns' => $definition['columns'],
             'rows' => $rows,
             'filters' => $filters,
+            'kpiData' => $kpiData,
             'picLocation' => $picLocation,
             'reportTypes' => collect(InventoryReportService::TYPES)
+                ->reject(fn ($key) => $request->user()->hasRole('finance') && $key !== 'kpi')
                 ->reject(fn ($key) => $request->user()->hasRole('purchasing') && ! in_array($key, ['stock', 'opname'], true))
-                ->reject(fn ($key) => $key === 'purchasing' && ! ($request->user()->hasRole('super_admin') || $request->user()->hasRole('management') || $request->user()->hasRole('finance') || $request->user()->hasRole('purchasing')))
+                ->reject(fn ($key) => $key === 'purchasing' && ! ($request->user()->hasRole('super_admin') || $request->user()->hasRole('management') || $request->user()->hasRole('purchasing')))
                 ->mapWithKeys(fn ($key) => [$key => $reports->definition($key)['label']]),
             'locations' => $request->user()->isLocationScopedUser()
                 ? Location::whereIn('id', $request->user()->assignedLocationIds())->where('is_active', true)->orderBy('name')->get()
@@ -91,17 +133,28 @@ class ReportController extends Controller
         ]);
     }
 
-    public function export(Request $request, InventoryReportService $reports): StreamedResponse|JsonResponse
+    public function export(Request $request, InventoryReportService $reports, InventoryKpiReportService $kpiReports): StreamedResponse|JsonResponse
     {
         $filters = $this->filters($request);
         $type = $filters['report'] ?? 'stock';
         $this->authorizeType($request, $type);
-        $definition = $reports->definition($type);
-        $query = $reports->query($type, $filters, $request->user());
         $filename = 'laporan-'.$type.'-'.now()->format('Ymd-His');
         $format = $request->query('format', 'csv');
 
         abort_unless(in_array($format, ['csv', 'xlsx', 'pdf'], true), 422, 'Format ekspor tidak didukung.');
+
+        $definition = $reports->definition($type);
+        if ($type === 'kpi') {
+            $data = $kpiReports->build($filters, $request->user());
+            return response()->json([
+                'title' => 'KPI Operasional Inventory - '.$data['periodLabel'],
+                'filename' => $filename,
+                'headers' => ['Kelompok', 'Metrik / Lokasi / SKU', 'Nilai', 'Rincian', 'Status'],
+                'rows' => $data['exportRows'],
+            ]);
+        }
+
+        $query = $reports->query($type, $filters, $request->user());
 
         if ($format !== 'csv') {
             $rows = $query->get()->map(function ($row) use ($definition) {

@@ -35,7 +35,7 @@ class StockInApprovalService
                     'batch_id' => $item->id,
                     'type' => 'in',
                     'quantity' => $item->quantity,
-                    'note' => 'Stock In '.$receipt->reference.' disetujui PIC',
+                    'note' => 'Stock In '.$receipt->reference.' disetujui '.($receipt->purchase_order_id ? 'SPV Gudang' : 'PIC Outlet'),
                     'stock_in_item_id' => $item->id,
                     'created_at' => $receipt->received_at,
                     'updated_at' => now(),
@@ -94,10 +94,15 @@ class StockInApprovalService
     {
         $user = auth()->user();
         $isAdmin = $user?->hasRole('super_admin') ?? false;
-        $isAssignedPic = ($user?->hasRole('pic_outlet') ?? false)
+        $isAssignedPic = ($user?->hasRole('picoutlet') ?? false)
             && $user->canAccessOutletLocation((int) $receipt->location_id);
+        $isPurchaseOrderWarehouseReceipt = $receipt->purchase_order_id !== null
+            && $receipt->location?->type === Location::TYPE_WAREHOUSE;
+        $isAssignedWarehouseSupervisor = $isPurchaseOrderWarehouseReceipt
+            && ($user?->hasRole('spvgudang') ?? false)
+            && in_array((int) $receipt->location_id, $user->assignedWarehouseLocationIds(), true);
 
-        if (! $user || ! $user->hasPermissionTo('stock-in.approve') || (! $isAdmin && ! $isAssignedPic)) {
+        if (! $user || ! $user->hasPermissionTo('stock-in.approve') || (! $isAdmin && ! $isAssignedPic && ! $isAssignedWarehouseSupervisor)) {
             abort(403);
         }
     }

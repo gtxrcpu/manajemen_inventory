@@ -5,7 +5,7 @@
                 <span class="material-symbols-outlined text-gray-600 text-[18px]">contacts</span>
                 <span class="text-sm font-semibold text-gray-900">Penerima WhatsApp per lokasi dan peran</span>
             </div>
-            <p class="mt-1 text-xs text-gray-500">Nomor Staff dan PIC Gudang diatur terpisah. Nomor otomatis berasal dari profil aktif yang ditugaskan.</p>
+            <p class="mt-1 text-xs text-gray-500">Nomor Staff dan SPV Gudang diatur terpisah. Nomor otomatis berasal dari profil aktif yang ditugaskan.</p>
         </div>
         <span class="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">{{ $locations->count() }} lokasi</span>
     </div>
@@ -45,13 +45,13 @@
                     @if($location->type === 'outlet')
                         @if($outletUsers->isNotEmpty())
                             <div class="mb-3 space-y-1">
-                                <p class="text-xs font-semibold text-gray-600">PIC/Staff Outlet otomatis menerima stok minimum</p>
+                                <p class="text-xs font-semibold text-gray-600">PIC Outlet otomatis menerima stok minimum</p>
                                 @foreach($outletUsers as $outletUser)
                                     <p class="text-xs text-gray-600">{{ $outletUser['name'] }} <span class="text-gray-400">· {{ $outletUser['role_label'] }}</span> <span class="font-mono">{{ $outletUser['whatsapp_phone'] }}</span></p>
                                 @endforeach
                             </div>
                         @else
-                            <p class="mb-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">Belum ada PIC/Staff Outlet aktif bernomor WhatsApp. Nomor tambahan di bawah dapat menerima alert outlet.</p>
+                            <p class="mb-3 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">Belum ada PIC Outlet aktif bernomor WhatsApp. Nomor tambahan di bawah dapat menerima alert outlet.</p>
                         @endif
                         <label class="block text-xs font-medium text-gray-700" for="location-recipients-{{ $location->id }}">Nomor tambahan untuk {{ $location->name }}</label>
                         <textarea id="location-recipients-{{ $location->id }}" name="location_recipients[{{ $location->id }}]" rows="2" placeholder="6281234567890" class="mt-1 w-full rounded-lg border border-gray-300 p-2.5 font-mono text-sm focus:border-gray-400 focus:ring-0">{{ $outletManual }}</textarea>
@@ -69,14 +69,14 @@
                         <textarea id="warehouse-staff-recipients-{{ $location->id }}" name="warehouse_staff_recipients[{{ $location->id }}]" rows="2" placeholder="6281234567890" class="mt-1 w-full rounded-lg border border-gray-300 p-2.5 font-mono text-sm focus:border-gray-400 focus:ring-0">{{ $staffManual }}</textarea>
 
                         <div class="mb-2 mt-4 space-y-1">
-                            <p class="text-xs font-semibold text-violet-900">PIC Gudang otomatis untuk persetujuan transfer</p>
+                            <p class="text-xs font-semibold text-violet-900">SPV Gudang otomatis untuk persetujuan transfer</p>
                             @forelse($warehousePicUsers as $pic)
                                 <p class="text-xs text-violet-900">{{ $pic['name'] }} <span class="font-mono">{{ $pic['whatsapp_phone'] }}</span></p>
                             @empty
-                                <p class="rounded-lg bg-violet-50 p-2.5 text-xs text-violet-900">Belum ada PIC Gudang aktif bernomor WA.</p>
+                                <p class="rounded-lg bg-violet-50 p-2.5 text-xs text-violet-900">Belum ada SPV Gudang aktif bernomor WA.</p>
                             @endforelse
                         </div>
-                        <label class="block text-xs font-medium text-gray-700" for="warehouse-pic-recipients-{{ $location->id }}">Nomor tambahan PIC Gudang · persetujuan transfer</label>
+                        <label class="block text-xs font-medium text-gray-700" for="warehouse-pic-recipients-{{ $location->id }}">Nomor tambahan SPV Gudang · persetujuan transfer</label>
                         <textarea id="warehouse-pic-recipients-{{ $location->id }}" name="warehouse_pic_recipients[{{ $location->id }}]" rows="2" placeholder="6281234567890" class="mt-1 w-full rounded-lg border border-gray-300 p-2.5 font-mono text-sm focus:border-gray-400 focus:ring-0">{{ $picManual }}</textarea>
                         <span class="mt-1 block text-xs text-gray-500">Satu nomor per baris. Nomor Staff dan PIC terpisah; isi keduanya jika satu nomor perlu menerima kedua jenis alert.</span>
                     @endif

@@ -92,6 +92,9 @@
         @forelse($opnames as $opname)
         @php
             $st = $statusMap[$opname->status] ?? ['label' => $opname->status, 'class' => 'bg-gray-100 text-gray-700', 'icon' => 'help'];
+            $locationName = $opname->location?->name ?? 'Lokasi tidak tersedia';
+            $counterName = $opname->counter?->name ?? 'Petugas tidak tercatat';
+            $snapshotAt = $opname->snapshot_at;
         @endphp
         <a href="{{ route('inventory.stock-opname.show', $opname) }}" class="block rounded-2xl border border-slate-200 border-l-4 {{ $st['border'] ?? 'border-l-slate-400' }} bg-white p-4 shadow-2xs transition hover:-translate-y-0.5 hover:shadow-sm">
             <div class="flex items-start justify-between gap-2">
@@ -99,10 +102,10 @@
                 <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $st['class'] }}">{{ $st['label'] }}</span>
             </div>
             <p class="mt-1.5 text-xs text-gray-500">
-                <span class="material-symbols-outlined text-[13px] align-middle">location_on</span> {{ $opname->location->name }}
+                <span class="material-symbols-outlined text-[13px] align-middle">location_on</span> {{ $locationName }}
                 · {{ $opname->period_type === 'weekly' ? 'Mingguan' : 'Akhir Bulan' }}
             </p>
-            <p class="mt-0.5 text-[11px] text-gray-400">Snapshot {{ $opname->snapshot_at->format('d M Y, H:i') }} · {{ $opname->items->count() }} produk · {{ $opname->counter->name }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-400">Snapshot {{ $snapshotAt?->format('d M Y, H:i') ?? 'Belum tercatat' }} · {{ $opname->items->count() }} produk · {{ $counterName }}</p>
             <div class="mt-2 flex items-center justify-end gap-2 text-[11px]"><span class="font-semibold text-primary">{{ $readOnlyHistory ? 'Lihat hasil' : ($opname->status === 'counting' ? 'Lanjut hitung' : ($opname->status === 'pending_approval' && auth()->user()->hasPermissionTo('opname.approve') ? 'Tinjau hasil' : 'Buka sesi')) }} <span aria-hidden="true">→</span></span></div>
         </a>
         @empty
@@ -230,6 +233,9 @@
                 @php
                     $st = $statusMap[$opname->status] ?? ['label' => $opname->status, 'class' => 'bg-gray-100 text-gray-700', 'icon' => 'help'];
                     $varianceCount = $opname->items->where('variance', '!=', 0)->count();
+                    $locationName = $opname->location?->name ?? 'Lokasi tidak tersedia';
+                    $counterName = $opname->counter?->name ?? 'Petugas tidak tercatat';
+                    $snapshotAt = $opname->snapshot_at;
                 @endphp
                 <tr class="transition-colors hover:bg-rose-50/30">
                     <td class="border-l-2 {{ $st['border'] ?? 'border-l-slate-400' }} px-6 py-4">
@@ -238,7 +244,7 @@
                     <td class="px-6 py-4">
                         <div class="flex items-center gap-1.5 text-gray-700">
                             <span class="material-symbols-outlined text-[15px] text-gray-400">location_on</span>
-                            {{ $opname->location->name }}
+                            {{ $locationName }}
                         </div>
                     </td>
                     <td class="px-6 py-4">
@@ -249,14 +255,14 @@
                     <td class="px-6 py-4">
                         <div class="flex items-center gap-2">
                             <div class="flex h-7 w-7 items-center justify-center rounded-full bg-[#DC143C]/10 text-xs font-bold text-[#DC143C]">
-                                {{ strtoupper(substr($opname->counter->name, 0, 1)) }}
+                                {{ strtoupper(substr($counterName, 0, 1)) }}
                             </div>
-                            <span class="text-gray-700">{{ $opname->counter->name }}</span>
+                            <span class="text-gray-700">{{ $counterName }}</span>
                         </div>
                     </td>
                     <td class="px-6 py-4 text-gray-500">
-                        {{ $opname->snapshot_at->format('d M Y') }}
-                        <p class="text-xs text-gray-400">{{ $opname->snapshot_at->format('H:i') }}</p>
+                        {{ $snapshotAt?->format('d M Y') ?? 'Belum tercatat' }}
+                        @if($snapshotAt)<p class="text-xs text-gray-400">{{ $snapshotAt->format('H:i') }}</p>@endif
                     </td>
                     <td class="px-6 py-4">
                         <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">{{ $opname->items->count() }} produk</span>

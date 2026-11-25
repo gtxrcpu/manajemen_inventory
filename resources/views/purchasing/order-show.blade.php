@@ -19,7 +19,7 @@
     $canManageSupplierFollowUp = auth()->user()->hasPermissionTo('purchasing.manage');
     $remainingPoQuantity = $order->items->sum(fn ($item) => max(0, (float) ($item->qty_ordered ?: $item->quantity) - (float) ($receivedQuantities[$item->id] ?? 0)));
     $canReceiveOrder = in_array($order->status, ['open', 'partially_received', 'issued'], true) && auth()->user()->hasPermissionTo('stock.manage');
-    $canCreateOrderInvoice = in_array($order->status, ['completed', 'received', 'closed_with_variance'], true) && ! $invoice && auth()->user()->hasPermissionTo('invoice.manage');
+    $canCreateOrderInvoice = in_array($order->status, ['open', 'partially_received', 'issued', 'completed', 'received', 'closed_with_variance'], true) && ! $invoice && auth()->user()->hasPermissionTo('invoice.manage');
     $arrivalStageComplete = $hasReceipts || in_array($order->status, ['completed', 'received', 'closed_with_variance'], true);
 @endphp
 
@@ -68,6 +68,7 @@
             <div><span class="mx-auto flex h-7 w-7 items-center justify-center rounded-full {{ $invoice ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400' }}"><span class="material-symbols-outlined text-[17px]">{{ $invoice ? 'check' : 'receipt_long' }}</span></span><p class="mt-1.5 text-[10px] font-semibold {{ $invoice ? 'text-slate-700' : 'text-slate-400' }}">Faktur</p></div>
         </div>
         <div class="mt-3 h-1 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: {{ $invoice ? '100%' : ($arrivalStageComplete ? '66%' : '33%') }}"></div></div>
+        <p class="mt-2 text-[10px] leading-relaxed text-slate-500">Faktur supplier dan penerimaan fisik dicatat terpisah; urutannya mengikuti dokumen dan kedatangan barang.</p>
     </section>
 
     @if (in_array($order->status, ['open', 'partially_received', 'issued'], true))
@@ -121,9 +122,9 @@
             <p class="mt-1 text-xs text-secondary">Jumlah faktur tercatat dari Purchasing. Cocokkan dengan hasil hitung fisik gudang.</p>
             @if($isWarehouseStaff)<a href="{{ route('purchase-invoices.document', $invoice) }}" class="mt-3 inline-flex rounded-lg border border-outline px-3 py-2 text-xs font-semibold text-primary">Lihat dokumen faktur</a>@endif
         @else
-            <p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Faktur belum ditautkan. Barang tetap dapat diterima dan dicatat ke saldo gudang; minta Purchasing menautkan invoice setelah dokumen tersedia agar valuasi dapat diperbarui.</p>
-            @if(!$isWarehouseStaff && in_array($order->status, ['completed', 'received', 'closed_with_variance'], true) && auth()->user()->hasPermissionTo('invoice.manage'))
-                <a href="{{ route('purchase-invoices.create', ['purchase_order_id' => $order->id]) }}" class="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-[#DC143C] px-4 py-3 text-sm font-semibold text-white">Buat faktur dari PO ini</a>
+            <p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Faktur dan penerimaan barang dicatat terpisah. Purchasing dapat mencatat faktur saat dokumen supplier tersedia; Gudang tetap mencatat jumlah fisik saat barang tiba.</p>
+            @if($canCreateOrderInvoice && in_array($order->status, ['open', 'partially_received', 'issued'], true))
+                <a href="{{ route('purchase-invoices.create', ['purchase_order_id' => $order->id]) }}" class="mt-3 inline-flex w-full items-center justify-center rounded-xl bg-[#DC143C] px-4 py-3 text-sm font-semibold text-white">Catat faktur dari PO ini</a>
             @endif
         @endif
     </section>
@@ -306,6 +307,7 @@
                 <span class="mt-2 max-w-full px-1 text-xs font-semibold leading-4 {{ $invoice ? 'text-slate-800' : 'text-slate-400' }}">Faktur</span>
             </li>
         </ol>
+        <p class="mt-3 text-xs text-slate-500">Faktur supplier dan penerimaan fisik dicatat terpisah; urutannya mengikuti dokumen dan kedatangan barang.</p>
     </section>
 
     @if (in_array($order->status, ['open', 'partially_received', 'issued'], true))
@@ -366,9 +368,9 @@
             <p class="mt-1 text-sm text-gray-500">Jumlah faktur tercatat dari Purchasing. Cocokkan dengan hitungan fisik sebelum menyimpan penerimaan.</p>
             @if($isWarehouseStaff)<a href="{{ route('purchase-invoices.document', $invoice) }}" class="mt-3 inline-flex rounded-lg border px-3 py-2 text-sm font-semibold text-[#DC143C]">Lihat dokumen faktur</a>@endif
         @else
-            <p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Faktur belum ditautkan. Barang tetap dapat diterima dan dicatat ke saldo gudang; Purchasing dapat menautkan invoice setelah dokumen tersedia.</p>
-            @if(!$isWarehouseStaff && in_array($order->status, ['completed', 'received', 'closed_with_variance'], true) && auth()->user()->hasPermissionTo('invoice.manage'))
-                <a href="{{ route('purchase-invoices.create', ['purchase_order_id' => $order->id]) }}" class="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#DC143C] px-4 py-2.5 text-sm font-semibold text-white">Buat faktur dari PO ini</a>
+            <p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Faktur dan penerimaan barang dicatat terpisah. Purchasing dapat mencatat faktur saat dokumen supplier tersedia; Gudang tetap mencatat jumlah fisik saat barang tiba.</p>
+            @if($canCreateOrderInvoice && in_array($order->status, ['open', 'partially_received', 'issued'], true))
+                <a href="{{ route('purchase-invoices.create', ['purchase_order_id' => $order->id]) }}" class="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#DC143C] px-4 py-2.5 text-sm font-semibold text-white">Catat faktur dari PO ini</a>
             @endif
         @endif
     </div>

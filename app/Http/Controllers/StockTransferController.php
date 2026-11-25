@@ -14,6 +14,7 @@ use App\Services\TransferReceiptAlertService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -28,26 +29,28 @@ class StockTransferController extends Controller
         $canManage = $this->canManage($user);
         $canReceive = $user->hasPermissionTo('transfer.receive');
         $canResolveDiscrepancy = $user->hasPermissionTo('transfer.resolve_discrepancy');
-        $isWarehousePic = $user->hasRole('pic_warehouse');
+        $isWarehouseSupervisor = $user->hasRole('spvgudang');
         $isWarehouseStaff = $user->isWarehouseStaff();
         $warehouseLocationIds = $isWarehouseStaff ? $user->assignedWarehouseLocationIds() : [];
+        $supervisedWarehouseLocationIds = $isWarehouseSupervisor ? $user->assignedWarehouseLocationIds() : [];
         if ($isWarehouseStaff) abort_unless($warehouseLocationIds, 403, 'Akun Staff Gudang belum memiliki gudang aktif yang ditugaskan.');
-        $canApprove = $user->hasPermissionTo('transfer.approve') && ($user->hasRole('super_admin') || $isWarehousePic);
+        if ($isWarehouseSupervisor) abort_unless($supervisedWarehouseLocationIds, 403, 'Akun SPV Gudang belum memiliki gudang aktif yang ditugaskan.');
+        $canApprove = $user->hasPermissionTo('transfer.approve') && ($user->hasRole('super_admin') || $isWarehouseSupervisor);
         $canViewAll = $canManage || $canResolveDiscrepancy;
         abort_unless($canManage || $canReceive || $canResolveDiscrepancy || $canApprove, 403);
         $picLocationIds = $this->isPic($user) ? $user->assignedOutletLocationIds() : [];
         if ($this->isPic($user)) abort_unless($picLocationIds, 403, 'Akun PIC Outlet belum memiliki outlet yang ditugaskan.');
-        if ($isWarehousePic) {
-            abort_unless($user->location_id && Location::whereKey($user->location_id)->where('type', Location::TYPE_WAREHOUSE)->exists(), 403, 'Akun PIC Gudang belum memiliki gudang yang ditugaskan.');
-        }
-
         $transfersQuery = StockTransfer::with(['sourceLocation', 'destinationLocation', 'dispatcher', 'preparedBy', 'approver', 'receiver', 'items']);
-        $requestsQuery  = StockTransferRequest::with(['location', 'requester', 'items.product.unit']);
-        if ($isWarehousePic) {
-            $transfersQuery->where('source_location_id', $user->location_id);
-            $requestsQuery->whereRaw('1 = 0');
+        $requestsQuery  = StockTransferRequest::with(['location', 'requester', 'items.product.unit', 'transfer', 'purchaseRequests']);
+        if ($isWarehouseSupervisor) {
+            $transfersQuery->whereIn('source_location_id', $supervisedWarehouseLocationIds);
+            $requestsQuery->whereIn('status', ['pending', 'waiting_purchase']);
         } elseif ($isWarehouseStaff) {
             $transfersQuery->whereIn('source_location_id', $warehouseLocationIds);
+            $requestsQuery->whereRaw('1 = 0');
+        } elseif ($this->isPic($user)) {
+            $transfersQuery->whereIn('destination_location_id', $picLocationIds);
+            $requestsQuery->whereIn('location_id', $picLocationIds);
         } elseif (! $canManage && ! $canResolveDiscrepancy) {
             $transfersQuery->whereIn('destination_location_id', $picLocationIds);
             $requestsQuery->whereIn('location_id', $picLocationIds);
@@ -69,11 +72,11 @@ class StockTransferController extends Controller
 
         // Stats
         $baseQuery = StockTransfer::query();
-        if ($isWarehousePic) $baseQuery->where('source_location_id', $user->location_id);
+        if ($isWarehouseSupervisor) $baseQuery->whereIn('source_location_id', $supervisedWarehouseLocationIds);
         elseif ($isWarehouseStaff) $baseQuery->whereIn('source_location_id', $warehouseLocationIds);
         elseif (! $canManage && ! $canResolveDiscrepancy) $baseQuery->whereIn('destination_location_id', $picLocationIds);
         $hasResolutionTable = Schema::hasTable('stock_transfer_discrepancy_resolutions');
-        $outstandingQuery = \App\Models\StockTransferItem::whereHas('transfer', fn ($q) => $q->whereIn('status', ['in_transit', 'partially_received', 'discrepancy_open'])->when($isWarehousePic, fn ($sub) => $sub->where('source_location_id', $user->location_id))->when($isWarehouseStaff, fn ($sub) => $sub->whereIn('source_location_id', $warehouseLocationIds))->when(! $canViewAll && ! $isWarehousePic, fn ($sub) => $sub->whereIn('destination_location_id', $picLocationIds)));
+        $outstandingQuery = \App\Models\StockTransferItem::whereHas('transfer', fn ($q) => $q->whereIn('status', ['in_transit', 'partially_received', 'discrepancy_open'])->when($isWarehouseSupervisor, fn ($sub) => $sub->whereIn('source_location_id', $supervisedWarehouseLocationIds))->when($isWarehouseStaff, fn ($sub) => $sub->whereIn('source_location_id', $warehouseLocationIds))->when(! $canViewAll && ! $isWarehouseSupervisor, fn ($sub) => $sub->whereIn('destination_location_id', $picLocationIds)));
         $outstandingExpression = $hasResolutionTable
             ? 'COALESCE(SUM(quantity - received_quantity - COALESCE((SELECT SUM(resolutions.quantity) FROM stock_transfer_discrepancy_resolutions as resolutions WHERE resolutions.stock_transfer_item_id = stock_transfer_items.id), 0)), 0) as outstanding_quantity'
             : 'COALESCE(SUM(quantity - received_quantity), 0) as outstanding_quantity';
@@ -89,14 +92,18 @@ class StockTransferController extends Controller
 
         return view('inventory.transfers.index', [
             'transfers'        => $transfersQuery->orderByRaw("CASE WHEN status = 'pending_approval' THEN 0 ELSE 1 END")->latest('dispatched_at')->latest()->paginate(15, ['*'], 'transfers'),
-            'requests'         => StockTransferRequest::with(['location', 'requester', 'items.product.unit'])
-                ->when(! $canManage && $this->isPic($user), fn ($q) => $q->whereIn('location_id', $picLocationIds))
-                ->when($isWarehousePic, fn ($q) => $q->whereRaw('1 = 0'))
-                ->whereIn('status', ['pending', 'picking'])->latest('requested_at')->paginate(15, ['*'], 'requests'),
+            'requests'         => StockTransferRequest::with(['location', 'requester', 'items.product.unit', 'transfer', 'purchaseRequests.purchaseOrder'])
+                ->when($this->isPic($user), fn ($q) => $q->whereIn('location_id', $picLocationIds))
+                ->when($isWarehouseStaff, fn ($q) => $q->whereRaw('1 = 0'))
+                ->when($isWarehouseSupervisor, fn ($q) => $q->whereIn('status', ['pending', 'waiting_purchase']))
+                ->when($this->isPic($user), fn ($q) => $q->whereIn('status', ['pending', 'waiting_purchase', 'picking', 'awaiting_approval', 'dispatched']))
+                ->orderByRaw("CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END")
+                ->latest('requested_at')
+                ->paginate(15, ['*'], 'requests'),
             'canManage'        => $canManage,
             'canReceive'       => $canReceive,
             'canApprove'       => $canApprove,
-            'isWarehousePic'   => $isWarehousePic,
+            'isWarehouseSupervisor'   => $isWarehouseSupervisor,
             'canResolveDiscrepancy' => $canResolveDiscrepancy,
             'isPic'            => $this->isPic($user),
             'stats'            => $stats,
@@ -172,7 +179,7 @@ class StockTransferController extends Controller
             $data['source_location_id'] = $assignedWarehouseLocationIds[0];
         }
         $transfer = $service->dispatch($data);
-        return redirect()->route('inventory.transfers.show', $transfer)->with('status', 'Transfer dibuat dan menunggu persetujuan PIC Gudang. Stok gudang belum dikurangi.');
+        return redirect()->route('inventory.transfers.show', $transfer)->with('status', 'Transfer dibuat dan menunggu persetujuan SPV Gudang. Stok gudang belum dikurangi.');
     }
 
     public function storeRequest(Request $request, StockTransferService $service): RedirectResponse
@@ -182,14 +189,46 @@ class StockTransferController extends Controller
         abort_unless($this->isPic($user) && $locationIds, 403);
         $data = $request->validate([
             'location_id' => ['nullable', 'integer', 'exists:locations,id'],
+            'priority' => ['required', Rule::in(['normal', 'urgent'])],
+            'market_request' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx', 'max:10240'],
             'notes' => ['nullable', 'string', 'max:5000'], 'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id,deleted_at,NULL,is_active,1'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
         ]);
         $data['location_id'] = $request->filled('location_id') ? $request->integer('location_id') : ($user->location_id ?: $locationIds[0]);
         abort_unless(in_array((int) $data['location_id'], $locationIds, true), 403);
-        $transferRequest = $service->request($data);
+        $file = $request->file('market_request');
+        if ($file) {
+            $data['market_request_path'] = $file->store('market-requests', 'local');
+            $data['market_request_name'] = $file->getClientOriginalName();
+        }
+        try {
+            $transferRequest = $service->request($data);
+        } catch (\Throwable $exception) {
+            if (! empty($data['market_request_path'])) Storage::disk('local')->delete($data['market_request_path']);
+            throw $exception;
+        }
         return redirect()->route('inventory.transfers.index')->with('status', 'Permintaan stok '.$transferRequest->reference.' berhasil dikirim ke gudang.');
+    }
+
+    public function marketRequest(Request $request, StockTransferRequest $stockTransferRequest)
+    {
+        $user = $request->user();
+        $isOwner = $user->isOutletUser()
+            && (int) $stockTransferRequest->requested_by === (int) $user->id
+            && in_array((int) $stockTransferRequest->location_id, $user->assignedOutletLocationIds(), true);
+        $isWarehouseSupervisor = $user->hasRole('spvgudang')
+            && $user->hasPermissionTo('transfer.approve')
+            && ! empty($user->assignedWarehouseLocationIds());
+        $isPurchasing = $user->hasPermissionTo('purchasing.manage') && $stockTransferRequest->status === 'waiting_purchase';
+        abort_unless($isOwner || $isWarehouseSupervisor || $isPurchasing, 403);
+        abort_unless($stockTransferRequest->market_request_path
+            && Storage::disk('local')->exists($stockTransferRequest->market_request_path), 404);
+
+        return Storage::disk('local')->download(
+            $stockTransferRequest->market_request_path,
+            $stockTransferRequest->market_request_name ?: 'market-request',
+        );
     }
 
     public function createRequest(Request $request): View
@@ -221,7 +260,7 @@ class StockTransferController extends Controller
             && in_array((int) $stockTransfer->source_location_id, $user->assignedWarehouseLocationIds(), true);
         if ($user->isWarehouseStaff()) abort_unless($isAssignedWarehouseStaff, 403);
         $assignedDestination = $user->hasRole('super_admin') || ($user->isOutletUser() && $user->canAccessOutletLocation((int) $stockTransfer->destination_location_id));
-        $assignedSource = $user->hasRole('super_admin') || ($user->hasRole('pic_warehouse') && (int) $user->location_id === (int) $stockTransfer->source_location_id);
+        $assignedSource = $user->hasRole('super_admin') || ($user->hasRole('spvgudang') && in_array((int) $stockTransfer->source_location_id, $user->assignedWarehouseLocationIds(), true));
         $canApprove = $user->hasPermissionTo('transfer.approve') && $assignedSource;
         $canResolveDiscrepancy = $resolutionSchemaReady && $user->hasPermissionTo('transfer.resolve_discrepancy');
         abort_unless(($this->canManage($user) && (! $user->isWarehouseStaff() || $isAssignedWarehouseStaff)) || ($user->hasPermissionTo('transfer.receive') && $assignedDestination) || $canResolveDiscrepancy || $canApprove, 403);
@@ -239,7 +278,7 @@ class StockTransferController extends Controller
     public function approve(Request $request, StockTransfer $stockTransfer, StockTransferService $service, TransferArrivalAlertService $arrivalAlerts): RedirectResponse
     {
         $user = $request->user();
-        $assignedSource = $user->hasRole('super_admin') || ($user->hasRole('pic_warehouse') && (int) $user->location_id === (int) $stockTransfer->source_location_id);
+        $assignedSource = $user->hasRole('super_admin') || ($user->hasRole('spvgudang') && in_array((int) $stockTransfer->source_location_id, $user->assignedWarehouseLocationIds(), true));
         abort_unless($user->hasPermissionTo('transfer.approve') && $assignedSource, 403);
 
         $expectedArrivalAt = $this->validatedExpectedArrival($request, 'Isi estimasi waktu tiba sebelum menyetujui pengiriman.');
@@ -253,7 +292,7 @@ class StockTransferController extends Controller
     public function updateEta(Request $request, StockTransfer $stockTransfer, TransferArrivalAlertService $arrivalAlerts): RedirectResponse
     {
         $user = $request->user();
-        $assignedSource = $user->hasRole('super_admin') || ($user->hasRole('pic_warehouse') && (int) $user->location_id === (int) $stockTransfer->source_location_id);
+        $assignedSource = $user->hasRole('super_admin') || ($user->hasRole('spvgudang') && in_array((int) $stockTransfer->source_location_id, $user->assignedWarehouseLocationIds(), true));
         abort_unless($user->hasPermissionTo('transfer.approve') && $assignedSource, 403);
         abort_unless($stockTransfer->status === 'in_transit', 409, 'Estimasi hanya dapat diisi untuk transfer dalam perjalanan.');
 
@@ -262,8 +301,8 @@ class StockTransferController extends Controller
         $queued = $arrivalAlerts->queue($stockTransfer);
 
         return back()->with('status', $queued
-            ? 'Estimasi disimpan. Notifikasi WhatsApp sudah masuk antrean untuk Staff Outlet tujuan.'
-            : 'Estimasi disimpan. WhatsApp ETA belum aktif atau belum ada Staff Outlet tujuan dengan nomor aktif.');
+            ? 'Estimasi disimpan. Notifikasi WhatsApp sudah masuk antrean untuk PIC Outlet tujuan.'
+            : 'Estimasi disimpan. WhatsApp ETA belum aktif atau belum ada PIC Outlet tujuan dengan nomor aktif.');
     }
 
     private function validatedExpectedArrival(Request $request, string $requiredMessage): Carbon
@@ -302,9 +341,32 @@ class StockTransferController extends Controller
         $user = $request->user();
         abort_unless($user->hasPermissionTo('transfer.receive') && ($user->hasRole('super_admin') || ($user->isOutletUser() && $user->canAccessOutletLocation((int) $stockTransfer->destination_location_id))), 403);
         $data = $request->validate([
-            'items' => ['required', 'array'], 'items.*' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'received_products' => ['required', 'array'], 'received_products.*' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'is_final' => ['nullable', 'boolean'], 'discrepancy_reason' => ['nullable', 'string', 'max:5000'], 'notes' => ['nullable', 'string', 'max:5000'],
         ]);
+        $stockTransfer->loadMissing('items');
+        $itemsByProduct = $stockTransfer->items->groupBy('product_id');
+        $expandedQuantities = [];
+        foreach ($data['received_products'] as $productId => $quantity) {
+            abort_unless($itemsByProduct->has((int) $productId), 422, 'Produk penerimaan tidak sesuai dengan transfer.');
+            $remaining = $itemsByProduct[(int) $productId]->sum(fn ($item) => max(0, (float) $item->quantity - (float) $item->received_quantity));
+            $toAllocate = (float) ($quantity ?? 0);
+            if ($toAllocate > $remaining + 0.0005) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'received_products.'.$productId => 'Jumlah diterima melebihi sisa pengiriman untuk produk ini.',
+                ]);
+            }
+            foreach ($itemsByProduct[(int) $productId] as $item) {
+                $lineRemaining = max(0, (float) $item->quantity - (float) $item->received_quantity);
+                $allocated = min($toAllocate, $lineRemaining);
+                $expandedQuantities[$item->id] = $allocated;
+                $toAllocate -= $allocated;
+            }
+        }
+        foreach ($itemsByProduct as $productItems) {
+            foreach ($productItems as $item) $expandedQuantities[$item->id] ??= 0;
+        }
+        $data['items'] = $expandedQuantities;
         $result = $service->receive($stockTransfer, $data);
         $queued = $receiptAlerts->queue($result['receipt']);
         return redirect()->route('inventory.transfers.show', $result['transfer'])->with('status', $queued
@@ -325,10 +387,30 @@ class StockTransferController extends Controller
         return redirect()->route('inventory.transfers.show', $transfer)->with('status', 'Penyelesaian discrepancy tercatat dengan audit.');
     }
 
-    public function storePick(StockTransferRequest $stockTransferRequest, StockTransferService $service): RedirectResponse
+    public function fulfillOutletRequest(Request $request, StockTransferRequest $stockTransferRequest, StockTransferService $service, TransferArrivalAlertService $arrivalAlerts): RedirectResponse
     {
-        abort_unless($this->canManage(request()->user()), 403);
-        $service->markPicking($stockTransferRequest);
-        return redirect()->route('inventory.transfers.create', ['request_id' => $stockTransferRequest->id])->with('status', 'Permintaan masuk tahap picking. Sesuaikan jumlah sebelum mengirim.');
+        $user = $request->user();
+        abort_unless($user->hasPermissionTo('transfer.approve') && $user->hasRole('spvgudang'), 403);
+        $warehouseIds = $user->assignedWarehouseLocationIds();
+        $warehouseId = (int) ($warehouseIds[0] ?? 0);
+        abort_unless($warehouseId, 403, 'Akun SPV Gudang belum memiliki gudang aktif yang ditugaskan.');
+
+        $eta = $this->validatedExpectedArrival($request, 'Isi estimasi tiba di outlet sebelum menyetujui permintaan.');
+        $transfer = $service->fulfillOutletRequest($stockTransferRequest, $warehouseId, $eta);
+        $arrivalAlerts->queue($transfer);
+
+        return redirect()->route('approvals.index')->with('status', 'Permintaan outlet disetujui. Transfer '.$transfer->reference.' sedang dalam perjalanan.');
+    }
+
+    public function requestPurchaseForOutletShortage(Request $request, StockTransferRequest $stockTransferRequest, StockTransferService $service): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermissionTo('transfer.approve') && $user->hasRole('spvgudang'), 403);
+        $warehouseIds = $user->assignedWarehouseLocationIds();
+        $warehouseId = (int) ($warehouseIds[0] ?? 0);
+        abort_unless($warehouseId, 403, 'Akun SPV Gudang belum memiliki gudang aktif yang ditugaskan.');
+
+        $service->requestPurchaseForShortage($stockTransferRequest, $warehouseId);
+        return redirect()->route('approvals.index')->with('status', 'Permintaan kekurangan stok diteruskan ke Purchasing untuk dilengkapi estimasi harga dan dibuatkan PR.');
     }
 }

@@ -207,9 +207,9 @@
                     <div class="mt-2.5 flex items-center justify-between text-[11px] text-secondary">
                         <div class="flex items-center gap-1.5">
                             <span class="w-5 h-5 rounded-full bg-surface-container flex items-center justify-center font-semibold text-[10px] text-primary">
-                                {{ strtoupper(substr($receipt->receiver->name ?? 'U', 0, 1)) }}
+                                {{ strtoupper(substr($receipt->receiver?->name ?? 'U', 0, 1)) }}
                             </span>
-                            <span>Diterima oleh {{ $receipt->receiver->name }}</span>
+                            <span>Diterima oleh {{ $receipt->receiver?->name ?? 'Pengguna tidak tersedia' }}</span>
                         </div>
                         <span class="material-symbols-outlined text-secondary text-[16px]">chevron_right</span>
                     </div>
@@ -487,7 +487,7 @@
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium text-[11px]">
                                         <span class="material-symbols-outlined text-[14px] text-gray-500">warehouse</span>
-                                        <span>{{ $receipt->location->name }}</span>
+                                        <span>{{ $receipt->location?->name ?? 'Lokasi tidak tersedia' }}</span>
                                     </div>
                                 </td>
 
@@ -521,9 +521,9 @@
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     <div class="flex items-center gap-2">
                                         <div class="w-6 h-6 rounded-full bg-[#FFF1F0] text-[#DC143C] font-semibold text-[10px] flex items-center justify-center shrink-0">
-                                            {{ strtoupper(substr($receipt->receiver->name ?? 'U', 0, 1)) }}
+                                            {{ strtoupper(substr($receipt->receiver?->name ?? 'U', 0, 1)) }}
                                         </div>
-                                        <span class="text-gray-800 font-medium">{{ $receipt->receiver->name }}</span>
+                                        <span class="text-gray-800 font-medium">{{ $receipt->receiver?->name ?? 'Pengguna tidak tersedia' }}</span>
                                     </div>
                                 </td>
 

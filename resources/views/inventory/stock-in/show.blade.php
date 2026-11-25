@@ -62,10 +62,21 @@
             @endif
         </dl>
 
+        @if($receipt->purchaseOrder && (auth()->user()->hasPermissionTo('stock.manage') || auth()->user()->hasPermissionTo('purchasing.manage') || auth()->user()->hasPermissionTo('purchase-request.approve')))
+            <a href="{{ route('purchasing.orders.show', $receipt->purchaseOrder) }}" class="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-blue-950 transition hover:border-blue-300 hover:bg-blue-100">
+                <span class="flex min-w-0 items-center gap-2"><span class="material-symbols-outlined shrink-0 text-blue-700">description</span><span class="min-w-0"><span class="block text-[10px] font-semibold uppercase tracking-wide text-blue-700">Dokumen acuan Purchase Order</span><span class="mt-0.5 block truncate text-sm font-bold">{{ $receipt->purchaseOrder->reference }}</span></span></span>
+                <span class="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-blue-800">Lihat PO<span class="material-symbols-outlined text-[16px]">arrow_forward</span></span>
+            </a>
+        @endif
+
         @if($receipt->notes)
             <div class="rounded-xl border border-outline/60 bg-surface-container-lowest p-3 text-xs text-secondary">
                 <span class="text-[10px] font-semibold uppercase text-secondary/70 block mb-0.5">Catatan:</span>
-                <p>{{ $receipt->notes }}</p>
+                @if($receipt->purchaseOrder && str_contains($receipt->notes, $receipt->purchaseOrder->reference) && (auth()->user()->hasPermissionTo('stock.manage') || auth()->user()->hasPermissionTo('purchasing.manage') || auth()->user()->hasPermissionTo('purchase-request.approve')))
+                    <p>{{ \Illuminate\Support\Str::before($receipt->notes, $receipt->purchaseOrder->reference) }}<a href="{{ route('purchasing.orders.show', $receipt->purchaseOrder) }}" class="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900">{{ $receipt->purchaseOrder->reference }}</a>{{ \Illuminate\Support\Str::after($receipt->notes, $receipt->purchaseOrder->reference) }}</p>
+                @else
+                    <p>{{ $receipt->notes }}</p>
+                @endif
             </div>
         @endif
 
@@ -183,10 +194,21 @@
                 </div>
             </dl>
 
+            @if($receipt->purchaseOrder && (auth()->user()->hasPermissionTo('stock.manage') || auth()->user()->hasPermissionTo('purchasing.manage') || auth()->user()->hasPermissionTo('purchase-request.approve')))
+                <a href="{{ route('purchasing.orders.show', $receipt->purchaseOrder) }}" class="mt-4 flex items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-950 transition hover:border-blue-300 hover:bg-blue-100">
+                    <span class="flex min-w-0 items-center gap-3"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700"><span class="material-symbols-outlined">description</span></span><span class="min-w-0"><span class="block text-[10px] font-semibold uppercase tracking-wide text-blue-700">Dokumen acuan Purchase Order</span><span class="mt-0.5 block truncate text-sm font-bold">{{ $receipt->purchaseOrder->reference }}</span></span></span>
+                    <span class="flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-800">Lihat detail PO<span class="material-symbols-outlined text-[17px]">arrow_forward</span></span>
+                </a>
+            @endif
+
             @if($receipt->notes)
                 <div class="mt-4 rounded-xl border border-gray-200/80 bg-gray-50/50 p-3.5 text-xs text-gray-600">
                     <span class="font-semibold text-gray-700 block mb-0.5">Catatan Tambahan:</span>
-                    <p>{{ $receipt->notes }}</p>
+                    @if($receipt->purchaseOrder && str_contains($receipt->notes, $receipt->purchaseOrder->reference) && (auth()->user()->hasPermissionTo('stock.manage') || auth()->user()->hasPermissionTo('purchasing.manage') || auth()->user()->hasPermissionTo('purchase-request.approve')))
+                        <p>{{ \Illuminate\Support\Str::before($receipt->notes, $receipt->purchaseOrder->reference) }}<a href="{{ route('purchasing.orders.show', $receipt->purchaseOrder) }}" class="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900">{{ $receipt->purchaseOrder->reference }}</a>{{ \Illuminate\Support\Str::after($receipt->notes, $receipt->purchaseOrder->reference) }}</p>
+                    @else
+                        <p>{{ $receipt->notes }}</p>
+                    @endif
                 </div>
             @endif
         </div>

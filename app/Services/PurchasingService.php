@@ -28,6 +28,7 @@ class PurchasingService
             $items = $this->prepareRequestItems($data['items'], (int) $data['location_id']);
             $request = PurchaseRequest::create([
                 'reference' => $data['reference'], 'requested_by' => auth()->id(),
+                'stock_transfer_request_id' => $data['stock_transfer_request_id'] ?? null,
                 'location_id' => $data['location_id'], 'priority' => $data['priority'],
                 'justification' => trim($data['justification']),
                 'recommended_supplier_id' => $data['recommended_supplier_id'] ?? null,
@@ -297,7 +298,7 @@ class PurchasingService
         $order = PurchaseOrder::with(['items', 'stockIn.items'])->whereKey($purchaseOrderId)->lockForUpdate()->first();
         if (! $order || $order->status === 'cancelled') return;
         $receivedByItem = $order->stockIn
-            ->filter(fn (StockIn $receipt) => in_array($receipt->status, ['approved', 'pending_approval'], true))
+            ->filter(fn (StockIn $receipt) => $receipt->status === 'approved')
             ->flatMap(fn (StockIn $receipt) => $receipt->items)
             ->filter(fn ($line) => $line->purchase_order_item_id !== null)
             ->groupBy('purchase_order_item_id')
@@ -465,7 +466,7 @@ class PurchasingService
                 'received_at' => $receivedAt,
                 'notes' => 'Pemeriksaan barang aktual untuk PO '.$order->reference,
                 'items' => $linesToReceive,
-            ]);
+            ], requiresOutletApproval: true);
 
             foreach ($evidencePhotos as $photo) {
                 if (! $photo instanceof UploadedFile) continue;

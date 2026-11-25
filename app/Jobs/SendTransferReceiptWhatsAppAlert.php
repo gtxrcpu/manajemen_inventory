@@ -52,7 +52,7 @@ class SendTransferReceiptWhatsAppAlert implements ShouldQueue
         if ($items === '') $items = 'Tidak ada barang diterima pada pemeriksaan ini.';
         $receivedAt = $receipt->received_at->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB';
         $message = "✅ *KONFIRMASI PENERIMAAN TRANSFER*\n_Sistem Inventaris Technolife_\n\n"
-            ."Transfer: *{$transfer->reference}*\nGudang asal: *{$transfer->sourceLocation->name}*\nOutlet tujuan: *{$transfer->destinationLocation->name}*\nDiterima oleh: *".($receipt->receiver?->name ?? 'Staff Outlet')."*\nWaktu terima: *{$receivedAt}*\nStatus: *".($receipt->is_final ? 'Penerimaan final' : 'Penerimaan sebagian')."*\n\n*Jumlah yang diterima:*\n{$items}\n\nPeriksa riwayat transfer untuk rincian dan tindak lanjut bila masih ada sisa.";
+            ."Transfer: *{$transfer->reference}*\nGudang asal: *{$transfer->sourceLocation->name}*\nOutlet tujuan: *{$transfer->destinationLocation->name}*\nDiterima oleh: *".($receipt->receiver?->name ?? 'PIC Outlet')."*\nWaktu terima: *{$receivedAt}*\nStatus: *".($receipt->is_final ? 'Penerimaan final' : 'Penerimaan sebagian')."*\n\n*Jumlah yang diterima:*\n{$items}\n\nPeriksa riwayat transfer untuk rincian dan tindak lanjut bila masih ada sisa.";
 
         try {
             $messageId = $provider->send($log->recipient, $message);

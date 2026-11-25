@@ -2,13 +2,17 @@
 
 @php
     $isEditingRequest = (bool) $purchaseRequest;
-    $requestAction = $isEditingRequest ? route('purchasing.requests.update', $purchaseRequest) : route('purchasing.requests.store');
+    $sourceTransferRequest = $sourceTransferRequest ?? null;
+    $isFromOutletTransfer = $sourceTransferRequest !== null;
+    $requestAction = $isEditingRequest
+        ? route('purchasing.requests.update', $purchaseRequest)
+        : ($isFromOutletTransfer ? route('purchasing.requests.from-outlet.store', $sourceTransferRequest) : route('purchasing.requests.store'));
 @endphp
 
 @section('mobile-content')
 <main class="mx-auto w-full max-w-3xl space-y-4 p-4">
-    <a href="{{ $isEditingRequest ? route('purchasing.requests.show', $purchaseRequest) : route('purchasing.index') }}" class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600"><span class="material-symbols-outlined text-[18px]">arrow_back</span>{{ $isEditingRequest ? 'Kembali ke dokumen PR' : 'Kembali ke pengadaan' }}</a>
-    <header><p class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#DC143C]">Dokumen pengadaan</p><h1 class="mt-1 font-poppins text-xl font-semibold text-slate-950">{{ $isEditingRequest ? 'Ubah Purchase Request' : 'Buat Purchase Request' }}</h1><p class="mt-1 text-sm leading-relaxed text-slate-500">Isi tujuan, alasan, kondisi stok, dan estimasi biaya untuk bahan review Management.</p></header>
+    <a href="{{ $isEditingRequest ? route('purchasing.requests.show', $purchaseRequest) : route('purchasing.index') }}" class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600"><span class="material-symbols-outlined text-[18px]">arrow_back</span>{{ $isEditingRequest ? 'Kembali ke dokumen PR' : ($isFromOutletTransfer ? 'Kembali ke antrean Purchasing' : 'Kembali ke pengadaan') }}</a>
+    <header><p class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#DC143C]">Dokumen pengadaan</p><h1 class="mt-1 font-poppins text-xl font-semibold text-slate-950">{{ $isEditingRequest ? 'Ubah Purchase Request' : 'Buat Purchase Request' }}</h1><p class="mt-1 text-sm leading-relaxed text-slate-500">{{ $isFromOutletTransfer ? 'Lengkapi estimasi harga untuk kekurangan stok dari permintaan outlet '.$sourceTransferRequest->reference.'. PR akan diteruskan ke Management.' : 'Isi tujuan, alasan, kondisi stok, dan estimasi biaya untuk bahan review Management.' }}</p></header>
     @if($errors->any())<div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <form method="POST" action="{{ $requestAction }}" class="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-pr-form="m" data-confirm-title="{{ $isEditingRequest ? 'Simpan perubahan PR?' : 'Kirim Purchase Request?' }}" data-confirm-message="{{ $isEditingRequest ? 'Perubahan akan tersimpan dan PR tetap menunggu persetujuan Management.' : 'PR akan dikirim ke Management untuk ditinjau sebelum PO dapat diterbitkan.' }}" data-confirm-button="{{ $isEditingRequest ? 'Simpan perubahan' : 'Ya, kirim PR' }}">
         @csrf @if($isEditingRequest) @method('PUT') @endif
@@ -19,8 +23,8 @@
 
 @section('desktop-content')
 <section class="mx-auto max-w-5xl space-y-5">
-    <a href="{{ $isEditingRequest ? route('purchasing.requests.show', $purchaseRequest) : route('purchasing.index') }}" class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-[#DC143C]"><span class="material-symbols-outlined text-[18px]">arrow_back</span>{{ $isEditingRequest ? 'Kembali ke dokumen PR' : 'Kembali ke pengadaan' }}</a>
-    <header><p class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#DC143C]">Dokumen pengadaan</p><h1 class="mt-1 font-poppins text-2xl font-semibold text-slate-950">{{ $isEditingRequest ? 'Ubah Purchase Request' : 'Buat Purchase Request' }}</h1><p class="mt-1 text-sm text-slate-500">{{ $isEditingRequest ? 'Perbarui detail kebutuhan sebelum Management mengambil keputusan.' : 'Lengkapi konteks kebutuhan agar Management dapat menilai permintaan dengan tepat.' }}</p></header>
+    <a href="{{ $isEditingRequest ? route('purchasing.requests.show', $purchaseRequest) : route('purchasing.index') }}" class="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-[#DC143C]"><span class="material-symbols-outlined text-[18px]">arrow_back</span>{{ $isEditingRequest ? 'Kembali ke dokumen PR' : ($isFromOutletTransfer ? 'Kembali ke antrean Purchasing' : 'Kembali ke pengadaan') }}</a>
+    <header><p class="text-[10px] font-bold uppercase tracking-[0.16em] text-[#DC143C]">Dokumen pengadaan</p><h1 class="mt-1 font-poppins text-2xl font-semibold text-slate-950">{{ $isEditingRequest ? 'Ubah Purchase Request' : 'Buat Purchase Request' }}</h1><p class="mt-1 text-sm text-slate-500">{{ $isEditingRequest ? 'Perbarui detail kebutuhan sebelum Management mengambil keputusan.' : ($isFromOutletTransfer ? 'Lengkapi estimasi harga untuk kekurangan stok dari permintaan outlet '.$sourceTransferRequest->reference.'. PR akan diteruskan ke Management.' : 'Lengkapi konteks kebutuhan agar Management dapat menilai permintaan dengan tepat.') }}</p></header>
     @if($errors->any())<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <form method="POST" action="{{ $requestAction }}" class="space-y-6 overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-pr-form="d" data-confirm-title="{{ $isEditingRequest ? 'Simpan perubahan PR?' : 'Kirim Purchase Request?' }}" data-confirm-message="{{ $isEditingRequest ? 'Perubahan akan tersimpan dan PR tetap menunggu persetujuan Management.' : 'PR akan dikirim ke Management untuk ditinjau sebelum PO dapat diterbitkan.' }}" data-confirm-button="{{ $isEditingRequest ? 'Simpan perubahan' : 'Ya, kirim PR' }}">
         @csrf @if($isEditingRequest) @method('PUT') @endif

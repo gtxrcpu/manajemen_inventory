@@ -1,0 +1,8 @@
+  2026-11-24 14:50:29 App\Jobs\SendPurchaseOrderArrivalWhatsAppAlert ......................................... RUNNING
+  2026-11-24 14:50:29 App\Jobs\SendPurchaseOrderArrivalWhatsAppAlert ................................... 284.27ms FAIL
+  2026-11-24 14:50:59 App\Jobs\SendPurchaseOrderArrivalWhatsAppAlert ......................................... RUNNING
+  2026-11-24 14:50:59 App\Jobs\SendPurchaseOrderArrivalWhatsAppAlert .................................... 68.57ms FAIL
+  2026-11-24 14:53:00 App\Jobs\SendPurchaseOrderArrivalWhatsAppAlert ......................................... RUNNING
+  2026-11-24 14:53:00 App\Jobs\SendPurchaseOrderArrivalWhatsAppAlert .................................... 25.56ms DONE
+  2026-11-24 15:01:48 App\Jobs\SendLowStockWhatsAppAlert ..................................................... RUNNING
+  2026-11-24 15:01:48 App\Jobs\SendLowStockWhatsAppAlert ................................................ 32.10ms DONE

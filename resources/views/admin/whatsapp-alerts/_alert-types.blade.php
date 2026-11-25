@@ -32,7 +32,7 @@
                     <span class="material-symbols-outlined text-violet-700">fact_check</span>
                     <span class="text-sm font-bold text-violet-900">Persetujuan transfer gudang</span>
                 </span>
-                <span class="mt-2 block text-xs leading-relaxed text-violet-900">PIC Gudang menerima info transfer dari gudang ke outlet dan menyetujui sebelum stok keluar.</span>
+                <span class="mt-2 block text-xs leading-relaxed text-violet-900">SPV Gudang menerima info transfer dari gudang ke outlet dan menyetujui sebelum stok keluar.</span>
             </span>
             <input type="checkbox" name="transfer_approval_enabled" value="1" @checked(old('transfer_approval_enabled', $settings->transfer_approval_enabled ?? false)) class="mt-1 h-4 w-4 shrink-0 rounded border-violet-400 text-violet-700 focus:ring-violet-500">
         </span>
@@ -45,7 +45,7 @@
                     <span class="material-symbols-outlined text-indigo-700">departure_board</span>
                     <span class="text-sm font-bold text-indigo-900">Estimasi kedatangan transfer</span>
                 </span>
-                <span class="mt-2 block text-xs leading-relaxed text-indigo-900">Staff Outlet aktif di lokasi tujuan menerima nomor transfer, daftar barang, dan estimasi tiba setelah PIC Gudang menyetujui pengiriman.</span>
+                <span class="mt-2 block text-xs leading-relaxed text-indigo-900">PIC Outlet aktif di lokasi tujuan menerima nomor transfer, daftar barang, dan estimasi tiba setelah SPV Gudang menyetujui pengiriman.</span>
             </span>
             <input type="checkbox" name="transfer_arrival_enabled" value="1" @checked(old('transfer_arrival_enabled', $settings->transfer_arrival_enabled ?? false)) class="mt-1 h-4 w-4 shrink-0 rounded border-indigo-400 text-indigo-700 focus:ring-indigo-500">
         </span>
@@ -71,7 +71,7 @@
                     <span class="material-symbols-outlined text-emerald-700">fact_check</span>
                     <span class="text-sm font-bold text-emerald-900">Persetujuan Stock In outlet</span>
                 </span>
-                <span class="mt-2 block text-xs leading-relaxed text-emerald-900">PIC Outlet menerima alert ketika Staff mengirim penerimaan yang menunggu persetujuan. Stok belum bertambah sampai disetujui.</span>
+                <span class="mt-2 block text-xs leading-relaxed text-emerald-900">PIC Outlet menerima alert ketika penerimaan outlet menunggu persetujuan. Stok belum bertambah sampai disetujui.</span>
             </span>
             <input type="checkbox" name="stock_in_approval_enabled" value="1" @checked(old('stock_in_approval_enabled', $settings->stock_in_approval_enabled ?? false)) class="mt-1 h-4 w-4 shrink-0 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-500">
         </span>

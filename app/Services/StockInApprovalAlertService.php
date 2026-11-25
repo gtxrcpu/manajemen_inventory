@@ -57,7 +57,7 @@ class StockInApprovalAlertService
         if (! $location) return [];
 
         $primaryPicIds = User::query()->where('is_active', true)->where('location_id', $locationId)
-            ->whereHas('roles', fn ($roles) => $roles->where('name', 'pic_outlet'))->pluck('id')->all();
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))->pluck('id')->all();
         $substituteIds = [];
         if (Schema::hasTable('pic_substitute_assignments')) {
             $substituteIds = DB::table('pic_substitute_assignments')->where('location_id', $locationId)
@@ -66,7 +66,7 @@ class StockInApprovalAlertService
         }
         $userPhones = User::query()->where('is_active', true)->whereNotNull('whatsapp_phone')
             ->whereIn('id', [...$primaryPicIds, ...$substituteIds])
-            ->whereHas('roles', fn ($roles) => $roles->where('name', 'pic_outlet'))
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))
             ->get()->filter(fn (User $user) => $user->canAccessOutletLocation($locationId))
             ->pluck('whatsapp_phone')->all();
         $manualPhones = $settings?->location_recipients[(string) $locationId] ?? [];

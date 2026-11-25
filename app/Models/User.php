@@ -18,6 +18,12 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
+    /** Legacy role names retained in databases that have not run the role migration seeder yet. */
+    private const ROLE_NAME_ALIASES = [
+        'picoutlet' => ['picoutlet', 'pic_outlet'],
+        'spvgudang' => ['spvgudang', 'pic_warehouse', 'picgudang'],
+    ];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -68,6 +74,12 @@ class User extends Authenticatable
 
     public function hasRole(string $role): bool
     {
+        foreach (self::ROLE_NAME_ALIASES as $canonicalName => $aliases) {
+            if ($role === $canonicalName || in_array($role, $aliases, true)) {
+                return $this->roles()->whereIn('name', $aliases)->exists();
+            }
+        }
+
         return $this->roles()->where('name', $role)->exists();
     }
 
@@ -78,17 +90,11 @@ class User extends Authenticatable
             ->exists();
     }
 
-    /** Outlet locations assigned directly to a PIC or outlet staff member, plus temporary PIC substitutions. */
+    /** Outlet locations assigned directly to a PIC, plus temporary PIC substitutions. */
     public function assignedOutletLocationIds(): array
     {
         if ($this->isWarehouseStaff()) return [];
-        if ($this->hasRole('staff_outlet')) {
-            return $this->location_id && Location::query()->whereKey($this->location_id)
-                ->where('type', Location::TYPE_OUTLET)->where('is_active', true)->exists()
-                ? [(int) $this->location_id]
-                : [];
-        }
-        if (! $this->hasRole('pic_outlet')) {
+        if (! $this->hasRole('picoutlet')) {
             return [];
         }
 
@@ -112,7 +118,7 @@ class User extends Authenticatable
                 ->whereExists(fn ($query) => $query->selectRaw('1')->from('role_user as primary_role_user')
                     ->join('roles as primary_roles', 'primary_roles.id', '=', 'primary_role_user.role_id')
                     ->whereColumn('primary_role_user.user_id', 'pic_substitute_assignments.primary_pic_user_id')
-                    ->where('primary_roles.name', 'pic_outlet'))
+                    ->where('primary_roles.name', 'picoutlet'))
                 ->pluck('location_id')->map(fn ($id) => (int) $id)->all());
         }
 
@@ -121,7 +127,7 @@ class User extends Authenticatable
 
     public function isOutletUser(): bool
     {
-        return ! $this->isWarehouseStaff() && ($this->hasRole('pic_outlet') || $this->hasRole('staff_outlet'));
+        return ! $this->isWarehouseStaff() && $this->hasRole('picoutlet');
     }
 
     public function isWarehouseStaff(): bool
@@ -129,22 +135,22 @@ class User extends Authenticatable
         return $this->hasRole('staff_gudang');
     }
 
-    public function isWarehousePic(): bool
+    public function isWarehouseSupervisor(): bool
     {
-        return $this->hasRole('pic_warehouse');
+        return $this->hasRole('spvgudang');
     }
 
     public function isLocationScopedUser(): bool
     {
         // Operational staff and PIC accounts are restricted to their assigned
         // location. Non-operational roles retain the global location selector.
-        return ! $this->hasRole('super_admin') && ($this->isWarehouseStaff() || $this->isWarehousePic() || $this->isOutletUser());
+        return ! $this->hasRole('super_admin') && ($this->isWarehouseStaff() || $this->isWarehouseSupervisor() || $this->isOutletUser());
     }
 
     /** @return array<int, int> */
     public function assignedWarehouseLocationIds(): array
     {
-        if (! $this->isWarehouseStaff() && ! $this->isWarehousePic()) return [];
+        if (! $this->isWarehouseStaff() && ! $this->isWarehouseSupervisor()) return [];
 
         return $this->location_id && Location::query()->whereKey($this->location_id)
             ->where('type', Location::TYPE_WAREHOUSE)->where('is_active', true)->exists()
@@ -155,7 +161,7 @@ class User extends Authenticatable
     /** @return array<int, int> */
     public function assignedLocationIds(): array
     {
-        return $this->isWarehouseStaff() || $this->isWarehousePic()
+        return $this->isWarehouseStaff() || $this->isWarehouseSupervisor()
             ? $this->assignedWarehouseLocationIds()
             : ($this->isOutletUser() ? $this->assignedOutletLocationIds() : []);
     }

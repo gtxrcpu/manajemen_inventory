@@ -26,7 +26,7 @@ class DashboardFeatureTest extends TestCase
 
         $roleActions = [
             'staff_gudang' => ['Barang Masuk', 'Barang Keluar'],
-            'pic_outlet' => ['Stok Outlet', 'Terima Barang'],
+            'picoutlet' => ['Stok Outlet', 'Terima Barang'],
             'management' => [],
             'purchasing' => ['Pantau Gudang', 'Review Opname'],
             'finance' => ['Stok Seluruh Gudang', 'Valuasi Persediaan'],

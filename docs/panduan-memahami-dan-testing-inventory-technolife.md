@@ -31,20 +31,19 @@ Beberapa modul mempunyai dokumen proses sendiri (PO, transfer, opname, disposal)
 
 ## 3. Peran pengguna
 
-Nama role yang disediakan aplikasi: **Super Admin, Staff Gudang, Staff Outlet, PIC Outlet, PIC Gudang, Purchasing, Finance, dan Management**. Hak akses aktual dapat berubah di menu role/permission, sehingga nama role saja tidak menjamin akun uji memiliki akses tertentu. Super Admin mengelola akun, role/permission, master data, assignment PIC pengganti, dan audit administrasi.
+Nama role aktif aplikasi: **Super Admin, Staff Gudang, SPV Gudang, PIC Outlet, Purchasing, Finance, dan Management**. Hak akses aktual mengikuti permission dan scope lokasi akun. Super Admin mengelola akun, role/permission, master data, assignment PIC pengganti, dan audit administrasi.
 
 | Peran        | Peran operasional utama                                                                                                         | Contoh pengujian                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Super Admin  | Administrasi pengguna, permission, master data, pengaturan, dan audit; memiliki akses operasional luas sesuai permission aktif  | Memeriksa akun uji, master lokasi/produk, dan audit log                                    |
-| Staff Gudang | Mencatat penerimaan/pengeluaran gudang, menyiapkan proses transfer, serta mengerjakan opname/disposal sesuai izin               | Penerimaan PO, Stock Out, picking/dispatch transfer, hitung stok                           |
-| Staff Outlet | Membantu proses outlet dan opname sesuai scope/permission yang aktif                                                            | Mengisi hitungan opname outlet; uji akses lokasi yang ditugaskan                           |
-| PIC Gudang   | Persetujuan transfer keluar dari gudang sesuai permission aktif                                                                 | Menyetujui transfer yang dibuat Staff Gudang                                               |
-| PIC Outlet   | Bertanggung jawab pada outlet yang ditugaskan; menerima/menyetujui penerimaan tertentu dan dapat mengerjakan opname sesuai izin | Menerima kiriman parsial; mencoba akses outlet sendiri dan memastikan outlet lain tertutup |
+| Staff Gudang | Mencatat penerimaan/pengeluaran gudang, menyiapkan transfer, serta mengajukan opname/disposal di gudangnya                        | Penerimaan PO, Stock Out, menyiapkan transfer, dan hitung stok                            |
+| SPV Gudang   | Menyetujui transfer keluar, opname, dan disposal gudang yang ditugaskan; memantau stok gudang tersebut                           | Menyetujui transfer/opname gudang dan uji akses gudang lain                               |
+| PIC Outlet   | Penanggung jawab tunggal outlet penugasannya; meminta stok, menerima kiriman, mencatat Stock Out, dan mengajukan opname/disposal | Menerima kiriman parsial dan memastikan outlet lain tertutup                              |
 | Purchasing   | Purchase Request/Order, tindak lanjut supplier, invoice, dan penyelesaian klaim supplier sesuai izin                            | Membuat PO, menautkan receipt ke invoice, uji mismatch dan follow-up                       |
-| Finance      | Review invoice, pembayaran, dan laporan valuasi sesuai permission aktif                                                         | Review invoice dan catat pembayaran uji; bandingkan status pembayaran dengan status review |
-| Management   | Membaca ringkasan dan laporan sesuai izin aktif                                                                                 | Membuka laporan tanpa melakukan transaksi stok                                             |
+| Finance      | Review invoice, pembayaran, valuasi, serta persetujuan opname/disposal outlet                                                   | Review invoice, pembayaran, dan opname outlet tanpa membuka laporan operasional           |
+| Management   | Membaca ringkasan/laporan, menyetujui PR, serta menjadi approver opname/disposal outlet                                         | Membuka laporan dan uji keputusan Purchase Request                                         |
 
-PIC Outlet dibatasi pada outlet yang ditugaskan oleh beberapa endpoint. Pengujian akses harus memastikan pembatasan dilakukan di server, bukan hanya lewat menu yang disembunyikan.
+Role operasional gudang/outlet hanya boleh memiliki satu role aktif dan wajib terikat ke lokasi dengan tipe yang sesuai. Pengujian akses harus memastikan pembatasan dilakukan di server, bukan hanya lewat menu yang disembunyikan. Maker tidak dapat menyetujui opname/disposal yang dibuatnya sendiri.
 
 ## 4. Proses bisnis inti
 
@@ -78,7 +77,7 @@ Staff dengan `stock.manage` mencatat Stock Out dari lokasi, tujuan/pemakaian, re
 1. Outlet dapat mengajukan permintaan transfer.
 2. Gudang melakukan picking dan menyiapkan transfer sesuai jumlah yang diminta dan stok yang tersedia.
 3. Sistem memvalidasi ketersediaan saat transfer disiapkan; permintaan yang jelas melebihi stok tidak seharusnya menjadi approval pending.
-4. PIC Gudang/penyetuju yang berwenang menyetujui dispatch. Pembuat tidak menyetujui transfernya sendiri (pengecualian Super Admin pada implementasi).
+4. SPV Gudang/penyetuju yang berwenang menyetujui dispatch. Pembuat tidak menyetujui transfernya sendiri (pengecualian Super Admin pada implementasi).
 5. Setelah dispatch, stok sumber berkurang dan transfer berstatus dalam perjalanan. Stok outlet belum bertambah.
 6. PIC Outlet mencatat jumlah yang benar-benar sampai. Penerimaan boleh parsial; hanya jumlah yang diterima yang menambah stok outlet.
 7. Jika penerimaan ditutup dengan kekurangan, discrepancy perlu alasan dan diselesaikan dengan penerimaan lanjutan atau keputusan terdokumentasi oleh pihak berwenang.
@@ -143,8 +142,8 @@ Untuk tiap skenario, tulis: **Prasyarat, langkah, hasil yang diharapkan, hasil a
 
 ### Skenario E — Transfer parsial dan kekurangan
 
-- **Prasyarat:** saldo gudang memadai; outlet aktif; akun Staff Gudang, PIC Gudang, PIC Outlet.
-- **Langkah:** buat permintaan/picking; siapkan transfer; minta PIC Gudang menyetujui; pastikan stok gudang berkurang namun stok outlet belum bertambah; terima sebagian; kemudian terima sisanya atau tutup dengan discrepancy dan alasan.
+- **Prasyarat:** saldo gudang memadai; outlet aktif; akun Staff Gudang, SPV Gudang, PIC Outlet.
+- **Langkah:** buat permintaan/picking; siapkan transfer; minta SPV Gudang menyetujui; pastikan stok gudang berkurang namun stok outlet belum bertambah; terima sebagian; kemudian terima sisanya atau tutup dengan discrepancy dan alasan.
 - **Harapan:** transfer berstatus in transit/partially received/discrepancy sesuai langkah; hanya penerimaan menambah saldo outlet; keputusan discrepancy mencatat jumlah dan alasan. Uji pula jumlah dispatch melebihi stok dan pembuat mencoba approve sendiri.
 
 ### Skenario F — Opname maker-checker

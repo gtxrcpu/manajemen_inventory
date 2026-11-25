@@ -627,6 +627,7 @@
                             <span class="material-symbols-outlined text-[16px] text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all mt-1">chevron_right</span>
                         </a>
 
+                        @if(auth()->user()->hasPermissionTo('reports.view'))
                         <a href="{{ route('reports.index', ['report' => 'purchasing']) }}" class="group flex items-start gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50 transition-colors">
                             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200 text-blue-600">
                                 <span class="material-symbols-outlined text-[18px]">shopping_cart</span>
@@ -637,6 +638,7 @@
                             </div>
                             <span class="material-symbols-outlined text-[16px] text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 transition-all mt-1">chevron_right</span>
                         </a>
+                        @endif
                     </div>
                 </div>
 

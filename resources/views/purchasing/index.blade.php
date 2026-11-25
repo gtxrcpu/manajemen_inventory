@@ -147,6 +147,8 @@
         {{ $requests->links() }}
     </section>
 
+    @include('purchasing._outlet-shortage-queue')
+
     {{-- Purchase Order --}}
     <section class="space-y-3">
         <div class="flex items-center justify-between"><h2 class="font-semibold text-sm text-gray-800">Purchase Order</h2><span class="text-xs text-gray-500">{{ $orders->total() }} hasil</span></div>
@@ -342,6 +344,8 @@
         </table>
         <div class="border-t border-gray-100 px-6 py-3">{{ $requests->links() }}</div>
     </div>
+
+    @include('purchasing._outlet-shortage-queue')
 
     {{-- Purchase Order Table --}}
     <div class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">

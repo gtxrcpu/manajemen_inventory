@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PurchaseInvoicePayment extends Model
 {
     protected $fillable = [
-        'purchase_invoice_id', 'entry_type', 'reversal_of_id', 'paid_at', 'amount', 'method', 'reference', 'notes', 'reversal_reason', 'recorded_by',
+        'purchase_invoice_id', 'entry_type', 'reversal_of_id', 'paid_at', 'amount', 'method', 'reference', 'notes',
+        'evidence_path', 'evidence_name', 'evidence_mime', 'reversal_reason', 'recorded_by',
     ];
 
     protected function casts(): array

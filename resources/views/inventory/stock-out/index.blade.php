@@ -177,7 +177,7 @@
                         <span class="text-secondary/40">•</span>
                         <div class="flex items-center gap-1 text-secondary">
                             <span class="material-symbols-outlined text-secondary text-[15px]">warehouse</span>
-                            <span class="truncate max-w-[120px]">{{ $issue->location->name }}</span>
+                            <span class="truncate max-w-[120px]">{{ $issue->location?->name ?? 'Lokasi tidak tersedia' }}</span>
                         </div>
                     </div>
 
@@ -205,9 +205,9 @@
                     <div class="mt-2.5 flex items-center justify-between text-[11px] text-secondary">
                         <div class="flex items-center gap-1.5">
                             <span class="w-5 h-5 rounded-full bg-surface-container flex items-center justify-center font-semibold text-[10px] text-rose-600">
-                                {{ strtoupper(substr($issue->issuer->name ?? 'U', 0, 1)) }}
+                                {{ strtoupper(substr($issue->issuer?->name ?? 'U', 0, 1)) }}
                             </span>
-                            <span>Petugas: {{ $issue->issuer->name }}</span>
+                            <span>Petugas: {{ $issue->issuer?->name ?? 'Pengguna tidak tersedia' }}</span>
                         </div>
                         <span class="material-symbols-outlined text-secondary text-[16px]">chevron_right</span>
                     </div>
@@ -470,7 +470,7 @@
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium text-[11px]">
                                         <span class="material-symbols-outlined text-[14px] text-gray-500">warehouse</span>
-                                        <span>{{ $issue->location->name }}</span>
+                                        <span>{{ $issue->location?->name ?? 'Lokasi tidak tersedia' }}</span>
                                     </div>
                                 </td>
 
@@ -507,9 +507,9 @@
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     <div class="flex items-center gap-2">
                                         <div class="w-6 h-6 rounded-full bg-rose-100 text-rose-700 font-semibold text-[10px] flex items-center justify-center shrink-0">
-                                            {{ strtoupper(substr($issue->issuer->name ?? 'U', 0, 1)) }}
+                                            {{ strtoupper(substr($issue->issuer?->name ?? 'U', 0, 1)) }}
                                         </div>
-                                        <span class="text-gray-800 font-medium">{{ $issue->issuer->name }}</span>
+                                        <span class="text-gray-800 font-medium">{{ $issue->issuer?->name ?? 'Pengguna tidak tersedia' }}</span>
                                     </div>
                                 </td>
 

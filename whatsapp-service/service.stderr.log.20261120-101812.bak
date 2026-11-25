@@ -1,0 +1,3 @@
+WhatsApp client initialization failed: Waiting failed: 30000ms exceeded
+WhatsApp Web error: WebSocket connection to 'wss://web.whatsapp.com/ws/chat' failed: WebSocket opening handshake timed out
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.

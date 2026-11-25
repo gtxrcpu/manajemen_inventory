@@ -34,7 +34,7 @@ class StockOpnameDemoSeeder extends Seeder
         $products = Product::query()->where('is_active', true)->orderBy('id')->get(['id']);
 
         foreach (Location::query()->where('is_active', true)->whereIn('type', [Location::TYPE_WAREHOUSE, Location::TYPE_OUTLET])->orderBy('id')->get() as $location) {
-            $counterRole = $location->type === Location::TYPE_WAREHOUSE ? 'staff_gudang' : 'staff_outlet';
+            $counterRole = $location->type === Location::TYPE_WAREHOUSE ? 'staff_gudang' : 'picoutlet';
             $counter = User::query()
                 ->where('location_id', $location->id)
                 ->whereHas('roles', fn ($roles) => $roles->where('name', $counterRole))

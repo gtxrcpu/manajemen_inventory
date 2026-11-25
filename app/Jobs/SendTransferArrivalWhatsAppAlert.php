@@ -30,7 +30,7 @@ class SendTransferArrivalWhatsAppAlert implements ShouldQueue
     {
         $log = StockTransferArrivalWhatsAppLog::with('transfer')->findOrFail($this->logId);
         if (! $alerts->isRecipientForTransfer($log->transfer, $log->recipient)) {
-            $log->update(['status' => 'failed', 'error_message' => 'Alert ETA dinonaktifkan atau nomor bukan Staff Outlet aktif di lokasi tujuan.']);
+            $log->update(['status' => 'failed', 'error_message' => 'Alert ETA dinonaktifkan atau nomor bukan PIC Outlet aktif di lokasi tujuan.']);
             return;
         }
 

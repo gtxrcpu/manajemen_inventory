@@ -146,11 +146,14 @@ class DashboardController extends Controller
         $selectedLocationId = $user->isLocationScopedUser() ? ($user->assignedLocationIds()[0] ?? null) : session('selected_location_id');
         $roleActions = [
             'staff_gudang' => [['label' => 'Validasi Penerimaan', 'icon' => 'fact_check'], ['label' => 'Barang Keluar', 'icon' => 'remove']],
-            'staff_outlet' => [['label' => 'Stok Outlet', 'icon' => 'inventory_2'], ['label' => 'Terima Transfer', 'icon' => 'move_to_inbox']],
-            'pic_outlet' => [['label' => 'Stok Outlet', 'icon' => 'inventory_2'], ['label' => 'Terima Barang', 'icon' => 'move_to_inbox']],
+            'spvgudang' => [
+                ['label' => 'Persetujuan', 'icon' => 'fact_check', 'url' => route('approvals.index')],
+                ['label' => 'Pantau Gudang', 'icon' => 'warehouse'],
+                ['label' => 'Disposal / Retur', 'icon' => 'delete_sweep', 'url' => route('inventory.stock-disposals.index')],
+            ],
+            'picoutlet' => [['label' => 'Stok Outlet', 'icon' => 'inventory_2'], ['label' => 'Terima Barang', 'icon' => 'move_to_inbox']],
             'purchasing' => [['label' => 'Pantau Gudang', 'icon' => 'visibility'], ['label' => 'Riwayat Opname', 'icon' => 'fact_check']],
             'finance' => [
-                ['label' => 'Stok Seluruh Gudang', 'icon' => 'warehouse'],
                 ['label' => 'Valuasi Persediaan', 'icon' => 'calculate'],
                 ['label' => 'Faktur Pembelian', 'icon' => 'receipt_long', 'url' => route('purchase-invoices.index')],
             ],

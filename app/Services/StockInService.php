@@ -21,8 +21,8 @@ class StockInService
         $receipt = DB::transaction(function () use ($data, $requiresOutletApproval) {
             $location = Location::whereKey($data['location_id'])->lockForUpdate()->firstOrFail();
             $requiresOutletApproval ??= $location->type === Location::TYPE_OUTLET;
-            if ($requiresOutletApproval && $location->type !== Location::TYPE_OUTLET) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['location_id' => 'Persetujuan PIC hanya berlaku untuk penerimaan yang ditujukan ke outlet.']);
+            if ($requiresOutletApproval && ! in_array($location->type, [Location::TYPE_OUTLET, Location::TYPE_WAREHOUSE], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['location_id' => 'Lokasi penerimaan tidak valid untuk proses persetujuan.']);
             }
             $expiryTrackedIds = Product::whereIn('id', collect($data['items'])->pluck('product_id')->unique())
                 ->where('requires_expiry_tracking', true)->pluck('id')->map(fn ($id) => (int) $id)->all();

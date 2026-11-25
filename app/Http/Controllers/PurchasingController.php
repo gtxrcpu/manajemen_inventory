@@ -7,8 +7,10 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseInvoice;
 use App\Models\PurchaseRequest;
+use App\Models\StockTransferRequest;
 use App\Models\Supplier;
 use App\Services\PurchasingService;
+use App\Services\StockTransferService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,20 +29,23 @@ class PurchasingController extends Controller
         $user = auth()->user();
         if ($user->isWarehouseStaff()) {
             abort_unless(in_array((int) $purchaseOrder->location_id, $user->assignedWarehouseLocationIds(), true), 403);
-        } elseif ($user->hasRole('staff_outlet')) {
+        } elseif ($user->isOutletUser()) {
             abort_unless(in_array((int) $purchaseOrder->location_id, $user->assignedOutletLocationIds(), true), 403);
         }
     }
 
-    public function index(Request $request): View|RedirectResponse
+    public function index(Request $request, StockTransferService $transferService): View|RedirectResponse
     {
-        if (auth()->user()->hasRole('staff_gudang') || auth()->user()->hasRole('staff_outlet')) {
+        if (auth()->user()->hasRole('staff_gudang')) {
             return redirect()->route('inventory.stock-in.purchase-orders');
         }
         $this->authorizeView();
 
         $prQuery = PurchaseRequest::with(['requester', 'items']);
         $poQuery = PurchaseOrder::with(['request', 'supplier', 'location', 'items', 'stockIn.items']);
+        $outletPurchaseQuery = StockTransferRequest::with(['location', 'requester', 'reviewer.location', 'items.product.unit', 'purchaseRequests'])
+            ->where('status', 'waiting_purchase')
+            ->whereDoesntHave('purchaseRequests', fn ($query) => $query->whereIn('status', ['pending_approval', 'approved']));
 
         // Search & filter
         $q = trim((string) $request->query('q', ''));
@@ -54,6 +59,12 @@ class PurchasingController extends Controller
                 $query->where('reference', 'like', "%{$q}%")
                     ->orWhereHas('supplier', fn ($supplier) => $supplier->where('name', 'like', "%{$q}%"))
                     ->orWhereHas('location', fn ($location) => $location->where('name', 'like', "%{$q}%"))
+                    ->orWhereHas('items.product', fn ($product) => $product->where('name', 'like', "%{$q}%"));
+            });
+            $outletPurchaseQuery->where(function ($query) use ($q) {
+                $query->where('reference', 'like', "%{$q}%")
+                    ->orWhereHas('location', fn ($location) => $location->where('name', 'like', "%{$q}%"))
+                    ->orWhereHas('requester', fn ($requester) => $requester->where('name', 'like', "%{$q}%"))
                     ->orWhereHas('items.product', fn ($product) => $product->where('name', 'like', "%{$q}%"));
             });
         }
@@ -81,9 +92,28 @@ class PurchasingController extends Controller
             'po_closed_with_variance' => PurchaseOrder::where('status', 'closed_with_variance')->count(),
         ];
 
+        $outletPurchaseRequests = auth()->user()->hasPermissionTo('purchasing.manage')
+            ? $outletPurchaseQuery->orderByRaw("CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END")->latest('requested_at')->paginate(8, ['*'], 'outlet_requests_page')->withQueryString()
+            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, 8);
+        $outletPurchaseRequests->getCollection()->each(function (StockTransferRequest $transferRequest) use ($transferService) {
+            $warehouse = $transferRequest->reviewer?->location;
+            if (! $warehouse || $warehouse->type !== Location::TYPE_WAREHOUSE) {
+                $transferRequest->setAttribute('purchase_shortages', collect());
+                return;
+            }
+            $availability = $transferService->requestStockCheck($transferRequest, (int) $warehouse->id);
+            $transferRequest->setAttribute('purchase_shortages', $transferRequest->items->filter(
+                fn ($item) => ($availability[$item->product_id]['shortage'] ?? 0) > 0.0005
+            )->map(fn ($item) => [
+                'product' => $item->product,
+                'quantity' => $availability[$item->product_id]['shortage'],
+            ])->values());
+        });
+
         return view('purchasing.index', [
             'requests' => $prQuery->latest()->paginate(10, ['*'], 'requests_page')->withQueryString(),
             'orders'   => $poQuery->latest()->paginate(10, ['*'], 'orders_page')->withQueryString(),
+            'outletPurchaseRequests' => $outletPurchaseRequests,
             'stats'    => $stats,
         ]);
     }
@@ -117,6 +147,61 @@ class PurchasingController extends Controller
             'purchaseRequest' => null,
             'initialItems' => session()->getOldInput('items', []),
         ]);
+    }
+
+    public function createRequestFromOutletTransfer(StockTransferRequest $stockTransferRequest, StockTransferService $transferService, PurchasingService $purchasingService): View
+    {
+        abort_unless(auth()->user()->hasPermissionTo('purchasing.manage'), 403);
+        $stockTransferRequest->load(['reviewer.location', 'location', 'items.product.unit', 'purchaseRequests']);
+        abort_unless($stockTransferRequest->status === 'waiting_purchase' && ! $stockTransferRequest->stock_transfer_id, 404);
+        abort_unless(! $stockTransferRequest->purchaseRequests->contains(fn ($pr) => in_array($pr->status, ['pending_approval', 'approved'], true)), 409, 'PR untuk permintaan outlet ini masih diproses.');
+
+        $warehouse = Location::whereKey($stockTransferRequest->reviewer?->location_id)
+            ->where('type', Location::TYPE_WAREHOUSE)->where('is_active', true)->firstOrFail();
+        $availability = $transferService->requestStockCheck($stockTransferRequest, (int) $warehouse->id);
+        $shortageLines = $stockTransferRequest->items->filter(fn ($item) => ($availability[$item->product_id]['shortage'] ?? 0) > 0.0005);
+        abort_unless($shortageLines->isNotEmpty(), 409, 'Stok gudang sudah mencukupi. Minta SPV Gudang memeriksa ulang permintaan ini.');
+
+        $initialItems = $shortageLines->map(function ($item) use ($availability, $warehouse, $purchasingService, $stockTransferRequest) {
+            $product = $item->product;
+            $shortage = $availability[$item->product_id]['shortage'];
+            $estimate = $purchasingService->requestItemEstimate($product, $warehouse);
+            return [
+                'product_id' => $item->product_id,
+                'quantity' => $shortage,
+                'estimated_unit_price' => $estimate['estimated_unit_price'] ?? '',
+                'notes' => 'Kekurangan permintaan '.$stockTransferRequest->reference.'. Harga dapat dilengkapi Purchasing.',
+            ];
+        })->values()->all();
+
+        do {
+            $reference = 'PR-'.now()->format('Y').'-TRF-'.$stockTransferRequest->id.'-'.Str::upper(Str::random(4));
+        } while (PurchaseRequest::where('reference', $reference)->exists());
+
+        $products = Product::where('is_active', true)->with('unit')->orderBy('name')->get();
+        return view('purchasing.request-create', [
+            'products' => $products,
+            'productOptions' => $products->map(fn (Product $product) => ['id' => $product->id, 'name' => $product->name, 'sku' => $product->sku, 'unit' => $product->unit?->symbol ?? ''])->values(),
+            'locations' => collect([$warehouse]),
+            'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
+            'purchaseRequest' => null,
+            'sourceTransferRequest' => $stockTransferRequest,
+            'sourceWarehouse' => $warehouse,
+            'defaultReference' => $reference,
+            'initialPriority' => $stockTransferRequest->priority === 'urgent' ? 'emergency' : 'normal',
+            'initialItems' => session()->getOldInput('items', $initialItems),
+        ]);
+    }
+
+    public function storeRequestFromOutletTransfer(Request $request, StockTransferRequest $stockTransferRequest, StockTransferService $transferService): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermissionTo('purchasing.manage'), 403);
+        $data = $this->validatePurchaseRequest($request);
+        $warehouseId = (int) $stockTransferRequest->reviewer()->value('location_id');
+        abort_unless($warehouseId > 0, 409, 'Gudang pemeriksa pada permintaan ini tidak tersedia.');
+
+        $purchaseRequest = $transferService->createPurchaseRequestFromShortage($stockTransferRequest, $warehouseId, $data);
+        return redirect()->route('purchasing.requests.show', $purchaseRequest)->with('status', 'PR berestimasi harga berhasil dibuat dan dikirim ke Management untuk persetujuan.');
     }
 
     public function estimateRequestItem(Request $request, PurchasingService $service)
@@ -194,10 +279,15 @@ class PurchasingController extends Controller
     {
         $user = auth()->user();
         $canReviewPurchaseRequest = $user->hasPermissionTo('purchase-request.approve');
-        abort_unless($user->hasPermissionTo('purchasing.manage') || $canReviewPurchaseRequest, 403);
+        $canViewTransferRequest = $user->hasRole('spvgudang')
+            && $user->hasPermissionTo('transfer.approve')
+            && in_array((int) $purchaseRequest->location_id, $user->assignedWarehouseLocationIds(), true)
+            && $purchaseRequest->stock_transfer_request_id !== null;
+        abort_unless($user->hasPermissionTo('purchasing.manage') || $canReviewPurchaseRequest || $canViewTransferRequest, 403);
         return view('purchasing.request-show', [
             'purchaseRequest' => $purchaseRequest->load(['requester', 'reviewer', 'approver', 'rejector', 'location', 'recommendedSupplier', 'items.product.unit', 'purchaseOrder']),
             'canReviewPurchaseRequest' => $canReviewPurchaseRequest && (int) $purchaseRequest->requested_by !== (int) $user->id,
+            'canViewTransferRequest' => $canViewTransferRequest,
             'minimumStocks' => $purchaseRequest->location_id
                 ? \App\Models\ProductLocationStockThreshold::where('location_id', $purchaseRequest->location_id)->pluck('minimum_quantity', 'product_id')
                 : collect(),
@@ -332,12 +422,12 @@ class PurchasingController extends Controller
         abort_unless(auth()->user()->hasPermissionTo('stock.manage'), 403);
         $user = $request->user();
         $isWarehouseStaff = $user->isWarehouseStaff();
-        $isOutletStaff = $user->hasRole('staff_outlet');
-        $assignedLocationIds = $isWarehouseStaff ? $user->assignedWarehouseLocationIds() : ($isOutletStaff ? $user->assignedOutletLocationIds() : []);
-        if ($isWarehouseStaff || $isOutletStaff) abort_unless($assignedLocationIds, 403, 'Akun Staff belum memiliki lokasi aktif yang ditugaskan.');
+        $isOutletUser = $user->isOutletUser();
+        $assignedLocationIds = $isWarehouseStaff ? $user->assignedWarehouseLocationIds() : ($isOutletUser ? $user->assignedOutletLocationIds() : []);
+        if ($isWarehouseStaff || $isOutletUser) abort_unless($assignedLocationIds, 403, 'Akun operasional belum memiliki lokasi aktif yang ditugaskan.');
         $query = PurchaseOrder::with(['supplier', 'location', 'items.product.unit', 'invoices.items'])
             ->whereIn('status', ['issued', 'open', 'partially_received'])
-            ->when($isWarehouseStaff || $isOutletStaff, fn ($orders) => $orders->whereIn('location_id', $assignedLocationIds))
+            ->when($isWarehouseStaff || $isOutletUser, fn ($orders) => $orders->whereIn('location_id', $assignedLocationIds))
             ->latest();
         if ($request->filled('q')) {
             $term = trim($request->input('q'));
@@ -382,8 +472,8 @@ class PurchasingController extends Controller
             $request->file('evidence_photos', []),
         );
         $statusMessage = $receipt->purchase_invoice_id
-            ? 'Penerimaan berhasil disimpan. Stok gudang sudah diperbarui.'
-            : 'Penerimaan berhasil disimpan. Stok gudang sudah diperbarui; invoice masih perlu ditautkan.';
+            ? 'Penerimaan dicatat dan menunggu validasi SPV Gudang. Stok belum berubah.'
+            : 'Penerimaan dicatat dan menunggu validasi SPV Gudang. Stok belum berubah; invoice masih perlu ditautkan.';
         return redirect()->route('purchasing.orders.show', $purchaseOrder)
             ->with('status', $statusMessage)
             ->with('receipt_reference', $receipt->reference)

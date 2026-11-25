@@ -117,8 +117,8 @@ class SystemWorkflowCoverageTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.whatsapp-alerts.index'))->assertOk();
         $this->actingAs($this->admin)->get(route('admin.whatsapp-alerts.status'))->assertOk()->assertJsonStructure(['connection', 'qr']);
 
-        $primary = $this->user('pic_outlet', $this->outlet);
-        $substitute = $this->user('pic_outlet', $this->otherOutlet);
+        $primary = $this->user('picoutlet', $this->outlet);
+        $substitute = $this->user('picoutlet', $this->otherOutlet);
         $startsAt = now()->addDay()->startOfMinute();
         $endsAt = $startsAt->copy()->addDay();
 

@@ -10,6 +10,7 @@
         'adjustment' => 'tune',
         'expiry' => 'event_busy',
         'purchasing' => 'shopping_cart',
+        'kpi' => 'monitoring',
     ];
     $hasActiveFilters = !empty($filters['location_id']) || !empty($filters['product_id']) || !empty($filters['category_id']) || !empty($filters['transaction_type']) || !empty($filters['user_id']) || !empty($filters['date_from']) || !empty($filters['date_to']);
 @endphp
@@ -44,7 +45,7 @@
             Laporan {{ $definition['label'] }}
         </h1>
         <p class="text-xs text-slate-500">
-            Total {{ number_format($rows->total(), 0, ',', '.') }} baris data ditemukan
+            @if($reportType === 'kpi') Ringkasan kinerja {{ $kpiData['periodLabel'] }} @else Total {{ number_format($rows->total(), 0, ',', '.') }} baris data ditemukan @endif
         </p>
 
         {{-- Quick Links for invoice / valuation permissions --}}
@@ -85,6 +86,9 @@
         @endforeach
     </div>
 
+    @if($reportType === 'kpi')
+        @include('reports._kpi-content')
+    @else
     {{-- Mobile Filter Form --}}
     <form method="GET" action="{{ route('reports.index') }}" data-auto-filter class="report-card p-4 space-y-3">
         <input type="hidden" name="report" value="{{ $reportType }}">
@@ -265,6 +269,7 @@
 
         {{ $rows->links() }}
     </section>
+    @endif
 </main>
 @endsection
 
@@ -289,10 +294,14 @@
                 Laporan {{ $definition['label'] }}
             </h1>
             <p class="mt-1 text-sm text-slate-600 leading-relaxed">
-                Gunakan filter untuk mempersempit data, lalu unduh hasilnya dalam format Excel atau PDF.
-                <span class="inline-block font-medium text-slate-500">
-                    {{ number_format($rows->total(), 0, ',', '.') }} baris ditemukan
-                </span>
+                @if($reportType === 'kpi')
+                    Ringkasan kinerja operasional untuk periode {{ $kpiData['periodLabel'] }}.
+                @else
+                    Gunakan filter untuk mempersempit data, lalu unduh hasilnya dalam format Excel atau PDF.
+                    <span class="inline-block font-medium text-slate-500">
+                        {{ number_format($rows->total(), 0, ',', '.') }} baris ditemukan
+                    </span>
+                @endif
             </p>
         </div>
 
@@ -337,6 +346,9 @@
         @endforeach
     </div>
 
+    @if($reportType === 'kpi')
+        @include('reports._kpi-content')
+    @else
     {{-- ==================== 3. FILTER TOOLBAR ==================== --}}
     <form method="GET" action="{{ route('reports.index') }}" data-auto-filter class="report-card p-5 sm:p-6 space-y-4">
         <input type="hidden" name="report" value="{{ $reportType }}">
@@ -600,5 +612,6 @@
             </div>
         </div>
     </section>
+    @endif
 </section>
 @endsection

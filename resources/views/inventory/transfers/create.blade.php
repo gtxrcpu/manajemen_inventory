@@ -10,13 +10,13 @@
         <div class="border-b border-slate-100 bg-[#202B3C] px-4 py-5 text-white">
             <div class="flex items-center justify-between gap-3"><p class="text-[9px] font-bold uppercase tracking-[0.2em] text-white/65">Technolife <span class="mx-1 text-white/30">/</span> Logistik</p><span class="rounded-full border border-white/20 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-white/80">Dokumen internal</span></div>
             <h1 class="mt-4 font-poppins text-xl font-semibold tracking-tight">Perintah transfer stok</h1>
-            <p class="mt-1.5 max-w-md text-xs leading-relaxed text-white/70">Dokumen pengiriman barang dari gudang ke outlet. Stok baru berkurang setelah persetujuan PIC Gudang.</p>
+            <p class="mt-1.5 max-w-md text-xs leading-relaxed text-white/70">Dokumen pengiriman barang dari gudang ke outlet. Stok baru berkurang setelah persetujuan SPV Gudang.</p>
         </div>
         <div class="grid grid-cols-2 divide-x divide-slate-100 px-4 py-3 text-[10px]"><div class="pr-3"><p class="font-semibold uppercase tracking-wide text-slate-400">Jenis dokumen</p><p class="mt-1 font-semibold text-slate-800">Transfer keluar</p></div><div class="pl-3"><p class="font-semibold uppercase tracking-wide text-slate-400">Tahap</p><p class="mt-1 font-semibold text-slate-700">Siap diajukan</p></div></div>
     </header>
 
     @if($errors->any())<div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><p class="font-semibold">Dokumen belum dapat diajukan</p><ul class="mt-1 list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-    <form data-transfer-form data-confirm-title="Ajukan transfer stok?" data-confirm-message="Stok akan dicek sebelum pengajuan dibuat dan baru berkurang setelah disetujui PIC Gudang." data-confirm-button="Ya, ajukan transfer" method="POST" action="{{ route('inventory.transfers.store') }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">@csrf
+    <form data-transfer-form data-confirm-title="Ajukan transfer stok?" data-confirm-message="Stok akan dicek sebelum pengajuan dibuat dan baru berkurang setelah disetujui SPV Gudang." data-confirm-button="Ya, ajukan transfer" method="POST" action="{{ route('inventory.transfers.store') }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">@csrf
         @include('inventory.transfers._fields')
     </form>
 </main>
@@ -29,14 +29,14 @@
 
     <header class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-end justify-between gap-6 border-b border-slate-100 bg-[#202B3C] px-7 py-7 text-white">
-            <div><p class="text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Technolife <span class="mx-1 text-white/30">/</span> Logistik &amp; Persediaan</p><h1 class="mt-4 font-poppins text-3xl font-semibold tracking-tight">Perintah transfer stok</h1><p class="mt-2 max-w-xl text-sm leading-relaxed text-white/70">Dokumen pengiriman barang dari gudang ke outlet. Stok baru berkurang setelah PIC Gudang menyetujui transfer.</p></div>
+            <div><p class="text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Technolife <span class="mx-1 text-white/30">/</span> Logistik &amp; Persediaan</p><h1 class="mt-4 font-poppins text-3xl font-semibold tracking-tight">Perintah transfer stok</h1><p class="mt-2 max-w-xl text-sm leading-relaxed text-white/70">Dokumen pengiriman barang dari gudang ke outlet. Stok baru berkurang setelah SPV Gudang menyetujui transfer.</p></div>
             <div class="rounded-xl border border-white/20 px-4 py-3"><p class="text-[9px] font-bold uppercase tracking-[0.16em] text-white/55">Status dokumen</p><p class="mt-1.5 flex items-center gap-2 text-sm font-semibold"><span class="h-2 w-2 rounded-full bg-slate-300"></span>Draf pengajuan</p></div>
         </div>
         <div class="grid grid-cols-3 divide-x divide-slate-100 px-7 py-4 text-xs"><div class="pr-5"><p class="font-semibold uppercase tracking-[0.12em] text-slate-400">Jenis dokumen</p><p class="mt-1.5 font-semibold text-slate-800">Transfer keluar</p></div><div class="px-5"><p class="font-semibold uppercase tracking-[0.12em] text-slate-400">Alokasi barang</p><p class="mt-1.5 font-semibold text-slate-800">FEFO otomatis</p></div><div class="pl-5"><p class="font-semibold uppercase tracking-[0.12em] text-slate-400">Dampak stok</p><p class="mt-1.5 font-semibold text-slate-800">Setelah disetujui</p></div></div>
     </header>
 
     @if($errors->any())<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><p class="font-semibold">Dokumen belum dapat diajukan</p><ul class="mt-1 list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-    <form data-transfer-form data-confirm-title="Ajukan transfer stok?" data-confirm-message="Stok akan dicek sebelum pengajuan dibuat dan baru berkurang setelah disetujui PIC Gudang." data-confirm-button="Ya, ajukan transfer" method="POST" action="{{ route('inventory.transfers.store') }}" class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">@csrf
+    <form data-transfer-form data-confirm-title="Ajukan transfer stok?" data-confirm-message="Stok akan dicek sebelum pengajuan dibuat dan baru berkurang setelah disetujui SPV Gudang." data-confirm-button="Ya, ajukan transfer" method="POST" action="{{ route('inventory.transfers.store') }}" class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">@csrf
         @include('inventory.transfers._fields')
     </form>
 </section>

@@ -50,10 +50,10 @@
     </section>
 
     <footer class="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p class="max-w-md text-[11px] leading-relaxed text-slate-500">Pengajuan ini masuk ke antrean PIC Gudang. Stok baru berkurang setelah transfer disetujui.</p>
+        <p class="max-w-md text-[11px] leading-relaxed text-slate-500">Pengajuan ini masuk ke antrean SPV Gudang. Stok baru berkurang setelah transfer disetujui.</p>
         <div class="flex flex-col-reverse gap-2 sm:flex-row">
             <a href="{{ route('inventory.transfers.index') }}" class="rounded-lg border border-slate-300 px-4 py-2.5 text-center text-xs font-semibold text-slate-600 transition hover:bg-slate-50">Batal</a>
-            <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#DC143C] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B51232] focus:outline-none focus:ring-2 focus:ring-[#DC143C]/30"><span class="material-symbols-outlined text-[17px]">send</span>Ajukan ke PIC Gudang</button>
+            <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#DC143C] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#B51232] focus:outline-none focus:ring-2 focus:ring-[#DC143C]/30"><span class="material-symbols-outlined text-[17px]">send</span>Ajukan ke SPV Gudang</button>
         </div>
     </footer>
 </div>

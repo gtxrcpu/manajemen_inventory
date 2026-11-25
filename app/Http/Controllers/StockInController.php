@@ -9,6 +9,8 @@ use App\Models\StockInEvidence;
 use App\Models\Supplier;
 use App\Services\StockInApprovalService;
 use App\Services\StockInService;
+use App\Services\StockTransferService;
+use App\Services\TransferArrivalAlertService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +26,7 @@ class StockInController extends Controller
         $canManage = $user->hasPermissionTo('stock.manage');
         $canApprove = $user->hasPermissionTo('stock-in.approve');
         abort_unless($canManage || $canApprove, 403);
-        $isPic = $user->hasRole('pic_outlet');
+        $isPic = $user->hasRole('picoutlet');
         $isWarehouseStaff = $user->isWarehouseStaff();
         $isLocationScoped = $user->isLocationScopedUser();
         $locationIds = $isLocationScoped ? $user->assignedLocationIds() : [];
@@ -128,7 +130,7 @@ class StockInController extends Controller
         ]);
         if ($request->user()->isWarehouseStaff()) {
             abort_unless(in_array((int) $data['location_id'], $request->user()->assignedWarehouseLocationIds(), true), 403);
-        } elseif ($request->user()->hasRole('pic_outlet')) {
+        } elseif ($request->user()->hasRole('picoutlet')) {
             abort_unless($request->user()->canAccessOutletLocation((int) $data['location_id']), 403);
         }
 
@@ -157,17 +159,21 @@ class StockInController extends Controller
     {
         $user = $request->user();
         $canManage = $user->hasPermissionTo('stock.manage');
-        $assignedPic = $user->hasRole('pic_outlet') && $user->canAccessOutletLocation((int) $stockIn->location_id);
+        $assignedPic = $user->hasRole('picoutlet') && $user->canAccessOutletLocation((int) $stockIn->location_id);
+        $assignedWarehouseSupervisor = $stockIn->purchase_order_id !== null
+            && $stockIn->location?->type === Location::TYPE_WAREHOUSE
+            && $user->hasRole('spvgudang')
+            && in_array((int) $stockIn->location_id, $user->assignedWarehouseLocationIds(), true);
         if ($user->isWarehouseStaff()) abort_unless(in_array((int) $stockIn->location_id, $user->assignedWarehouseLocationIds(), true), 403);
         $adminReviewer = $user->hasRole('super_admin') && $user->hasPermissionTo('stock-in.approve');
         // Purchasing may inspect PO-linked receipts while matching an invoice,
         // but this read access does not grant approval or stock management.
         $canViewForInvoice = $user->hasPermissionTo('invoice.view') && $stockIn->purchase_order_id !== null;
-        abort_unless($canManage || $adminReviewer || ($user->hasPermissionTo('stock-in.approve') && $assignedPic) || $canViewForInvoice, 403);
+        abort_unless($canManage || $adminReviewer || ($user->hasPermissionTo('stock-in.approve') && ($assignedPic || $assignedWarehouseSupervisor)) || $canViewForInvoice, 403);
 
         return view('inventory.stock-in.show', [
-            'receipt' => $stockIn->load(['supplier', 'purchaseInvoice', 'location', 'receiver', 'decisionMaker', 'items.product.unit']),
-            'canApprove' => $user->hasPermissionTo('stock-in.approve') && ($assignedPic || $adminReviewer),
+            'receipt' => $stockIn->load(['supplier', 'purchaseInvoice', 'purchaseOrder', 'location', 'receiver', 'decisionMaker', 'items.product.unit']),
+            'canApprove' => $user->hasPermissionTo('stock-in.approve') && ($assignedPic || $assignedWarehouseSupervisor || $adminReviewer),
         ]);
     }
 
@@ -176,7 +182,11 @@ class StockInController extends Controller
         abort_unless((int) $evidence->stock_in_id === (int) $stockIn->id, 404);
 
         $user = $request->user();
-        $assignedPic = $user->hasRole('pic_outlet') && $user->canAccessOutletLocation((int) $stockIn->location_id);
+        $assignedPic = $user->hasRole('picoutlet') && $user->canAccessOutletLocation((int) $stockIn->location_id);
+        $assignedWarehouseSupervisor = $stockIn->purchase_order_id !== null
+            && $stockIn->location?->type === Location::TYPE_WAREHOUSE
+            && $user->hasRole('spvgudang')
+            && in_array((int) $stockIn->location_id, $user->assignedWarehouseLocationIds(), true);
         $assignedWarehouseStaff = $user->isWarehouseStaff()
             && in_array((int) $stockIn->location_id, $user->assignedWarehouseLocationIds(), true);
         $canManage = $user->hasPermissionTo('stock.manage') && (! $user->isWarehouseStaff() || $assignedWarehouseStaff);
@@ -189,6 +199,7 @@ class StockInController extends Controller
             $canManage
             || $adminReviewer
             || ($user->hasPermissionTo('stock-in.approve') && $assignedPic)
+            || ($user->hasPermissionTo('stock-in.approve') && $assignedWarehouseSupervisor)
             || $canViewPurchasing
             || $canViewInvoiceEvidence,
             403,
@@ -210,11 +221,16 @@ class StockInController extends Controller
         );
     }
 
-    public function approve(Request $request, StockIn $stockIn, StockInApprovalService $service): RedirectResponse
+    public function approve(Request $request, StockIn $stockIn, StockInApprovalService $service, StockTransferService $transferService, TransferArrivalAlertService $arrivalAlerts): RedirectResponse
     {
         $this->assertCanReview($request, $stockIn);
-        $service->approve($stockIn);
-        return redirect()->route('inventory.stock-in.show', $stockIn)->with('status', 'Stock In disetujui dan saldo outlet sudah diperbarui.');
+        $receipt = $service->approve($stockIn);
+        $automaticTransfer = $transferService->autoFulfillAfterPurchaseReceipt($receipt->fresh());
+        if ($automaticTransfer) $arrivalAlerts->queue($automaticTransfer);
+        $locationLabel = $receipt->location?->type === Location::TYPE_WAREHOUSE ? 'gudang' : 'outlet';
+        $message = "Stock In disetujui. Saldo {$locationLabel} sudah diperbarui.";
+        if ($automaticTransfer) $message .= ' Permintaan outlet yang sudah disetujui SPV otomatis dikirim melalui transfer '.$automaticTransfer->reference.'.';
+        return redirect()->route('inventory.stock-in.show', $stockIn)->with('status', $message);
     }
 
     public function reject(Request $request, StockIn $stockIn, StockInApprovalService $service): RedirectResponse
@@ -225,14 +241,19 @@ class StockInController extends Controller
             'rejection_reason' => ['required', 'string', 'min:3', 'max:5000'],
         ]);
         $service->reject($stockIn, $data['rejection_category'], $data['rejection_reason']);
-        return redirect()->route('inventory.stock-in.show', $stockIn)->with('status', 'Stock In ditolak. Saldo outlet tidak berubah.');
+        $locationLabel = $stockIn->location?->type === Location::TYPE_WAREHOUSE ? 'gudang' : 'outlet';
+        return redirect()->route('inventory.stock-in.show', $stockIn)->with('status', "Stock In ditolak. Saldo {$locationLabel} tidak berubah.");
     }
 
     private function assertCanReview(Request $request, StockIn $stockIn): void
     {
         $user = $request->user();
-        $assignedPic = $user->hasRole('pic_outlet') && $user->canAccessOutletLocation((int) $stockIn->location_id);
+        $assignedPic = $user->hasRole('picoutlet') && $user->canAccessOutletLocation((int) $stockIn->location_id);
+        $assignedWarehouseSupervisor = $stockIn->purchase_order_id !== null
+            && $stockIn->location?->type === Location::TYPE_WAREHOUSE
+            && $user->hasRole('spvgudang')
+            && in_array((int) $stockIn->location_id, $user->assignedWarehouseLocationIds(), true);
         $adminReviewer = $user->hasRole('super_admin');
-        abort_unless($user->hasPermissionTo('stock-in.approve') && ($assignedPic || $adminReviewer), 403);
+        abort_unless($user->hasPermissionTo('stock-in.approve') && ($assignedPic || $assignedWarehouseSupervisor || $adminReviewer), 403);
     }
 }

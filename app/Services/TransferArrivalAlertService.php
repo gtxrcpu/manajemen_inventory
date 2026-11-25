@@ -17,7 +17,7 @@ class TransferArrivalAlertService
         if (! $this->enabled($settings) || $transfer->status !== 'in_transit' || ! $transfer->expected_arrival_at) return 0;
 
         $queued = 0;
-        foreach ($this->staffRecipientsForOutlet((int) $transfer->destination_location_id) as $phone) {
+        foreach ($this->picRecipientsForOutlet((int) $transfer->destination_location_id) as $phone) {
             $log = StockTransferArrivalWhatsAppLog::query()->firstOrNew([
                 'stock_transfer_id' => $transfer->id,
                 'recipient' => $phone,
@@ -40,18 +40,18 @@ class TransferArrivalAlertService
         return $this->enabled($settings)
             && $transfer->status === 'in_transit'
             && $transfer->expected_arrival_at !== null
-            && in_array($phone, $this->staffRecipientsForOutlet((int) $transfer->destination_location_id), true);
+            && in_array($phone, $this->picRecipientsForOutlet((int) $transfer->destination_location_id), true);
     }
 
     /** @return array<int, string> */
-    public function staffRecipientsForOutlet(int $locationId): array
+    public function picRecipientsForOutlet(int $locationId): array
     {
         $location = Location::query()->whereKey($locationId)->where('type', Location::TYPE_OUTLET)->where('is_active', true)->first();
         if (! $location) return [];
 
         return User::query()->where('is_active', true)->where('location_id', $locationId)
             ->whereNotNull('whatsapp_phone')
-            ->whereHas('roles', fn ($roles) => $roles->where('name', 'staff_outlet'))
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))
             ->pluck('whatsapp_phone')
             ->map(fn ($phone) => preg_replace('/\D+/', '', (string) $phone))
             ->filter(fn ($phone) => preg_match('/^[1-9][0-9]{7,14}$/', $phone))

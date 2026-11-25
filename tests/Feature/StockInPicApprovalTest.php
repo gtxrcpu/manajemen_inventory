@@ -39,7 +39,7 @@ class StockInPicApprovalTest extends TestCase
         $this->outlet = Location::create(['code' => 'OUT-01', 'name' => 'Outlet Satu', 'type' => 'outlet', 'is_active' => true]);
         $this->otherOutlet = Location::create(['code' => 'OUT-02', 'name' => 'Outlet Dua', 'type' => 'outlet', 'is_active' => true]);
         $this->staff = $this->userWithRole('staff_gudang');
-        $this->pic = $this->userWithRole('pic_outlet', $this->outlet);
+        $this->pic = $this->userWithRole('picoutlet', $this->outlet);
         $this->admin = $this->userWithRole('super_admin');
 
         $category = Category::create(['name' => 'Bahan Baku', 'is_active' => true]);
@@ -65,7 +65,7 @@ class StockInPicApprovalTest extends TestCase
     {
         $this->actingAs($this->admin)->post(route('inventory.stock-in.store'), $this->payload($this->outlet));
         $receipt = StockIn::where('reference', 'GR-PIC-001')->firstOrFail();
-        $otherPic = $this->userWithRole('pic_outlet', $this->otherOutlet);
+        $otherPic = $this->userWithRole('picoutlet', $this->otherOutlet);
         $otherPayload = $this->payload($this->otherOutlet);
         $otherPayload['reference'] = 'GR-PIC-002';
         $this->actingAs($this->admin)->post(route('inventory.stock-in.store'), $otherPayload);

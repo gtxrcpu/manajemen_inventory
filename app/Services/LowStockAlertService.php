@@ -89,7 +89,7 @@ class LowStockAlertService
                 $query->orWhere(fn ($outletUser) => $outletUser->where(function ($scope) use ($location) {
                     $scope->where('location_id', $location->id);
                     $scope->orWhereIn('id', $this->activeSubstituteIds((int) $location->id));
-                })->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['pic_outlet', 'staff_outlet'])));
+                })->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet')));
             } elseif ($location->type === 'warehouse') {
                 $query->orWhere(fn ($warehouseStaff) => $warehouseStaff->where('location_id', $location->id)
                     ->whereHas('roles', fn ($roles) => $roles->where('name', 'staff_gudang')));
@@ -124,7 +124,7 @@ class LowStockAlertService
                 $query->orWhereIn('id', $this->activeSubstituteIds((int) $alert->location_id));
             })
             ->where('whatsapp_phone', $phone)
-            ->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['pic_outlet', 'staff_outlet']))
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))
             ->exists();
     }
 
@@ -137,10 +137,10 @@ class LowStockAlertService
             ->where(function ($query) use ($locationId, $substituteIds) {
                 $query->where('location_id', $locationId)->orWhereIn('id', $substituteIds);
             })
-            ->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['pic_outlet', 'staff_outlet']))
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))
             ->get(['id', 'name', 'whatsapp_phone'])->map(fn (User $user) => [
                 'name' => $user->name,
-                'role_label' => $user->hasRole('pic_outlet') ? 'PIC Outlet' : 'Staff Outlet',
+                'role_label' => 'PIC Outlet',
                 'whatsapp_phone' => $user->whatsapp_phone,
             ])->all();
     }
@@ -175,7 +175,7 @@ class LowStockAlertService
             ->pluck('substitute_pic_user_id');
 
         return User::query()->whereIn('id', $candidateIds)->where('is_active', true)
-            ->whereHas('roles', fn ($roles) => $roles->where('name', 'pic_outlet'))
+            ->whereHas('roles', fn ($roles) => $roles->where('name', 'picoutlet'))
             ->get()->filter(fn (User $user) => $user->canAccessOutletLocation($locationId))
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
     }

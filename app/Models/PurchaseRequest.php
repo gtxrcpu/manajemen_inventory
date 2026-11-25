@@ -10,7 +10,7 @@ class PurchaseRequest extends Model
 {
     protected $fillable = [
         'reference', 'requested_by', 'location_id', 'priority', 'justification', 'recommended_supplier_id', 'estimated_total',
-        'required_date', 'status', 'reviewed_by', 'approved_by', 'rejected_by', 'reviewed_at', 'review_note', 'notes',
+        'required_date', 'status', 'reviewed_by', 'approved_by', 'rejected_by', 'reviewed_at', 'review_note', 'notes', 'stock_transfer_request_id',
     ];
 
     protected function casts(): array { return ['required_date' => 'date', 'reviewed_at' => 'datetime', 'estimated_total' => 'decimal:2']; }
@@ -23,4 +23,5 @@ class PurchaseRequest extends Model
     public function recommendedSupplier(): BelongsTo { return $this->belongsTo(Supplier::class, 'recommended_supplier_id')->withTrashed(); }
     public function items(): HasMany { return $this->hasMany(PurchaseRequestItem::class); }
     public function purchaseOrder(): HasMany { return $this->hasMany(PurchaseOrder::class); }
+    public function stockTransferRequest(): BelongsTo { return $this->belongsTo(StockTransferRequest::class); }
 }

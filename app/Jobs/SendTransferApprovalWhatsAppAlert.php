@@ -30,11 +30,11 @@ class SendTransferApprovalWhatsAppAlert implements ShouldQueue
     {
         $log = StockTransferApprovalWhatsAppLog::with('transfer')->findOrFail($this->logId);
         if ($log->transfer->status !== 'pending_approval') {
-            $log->update(['status' => 'failed', 'error_message' => 'Transfer tidak lagi menunggu persetujuan PIC Gudang.']);
+            $log->update(['status' => 'failed', 'error_message' => 'Transfer tidak lagi menunggu persetujuan SPV Gudang.']);
             return;
         }
         if (! $alerts->isRecipientForTransfer($log->transfer, $log->recipient)) {
-            $log->update(['status' => 'failed', 'error_message' => 'Alert persetujuan dinonaktifkan atau nomor PIC Gudang tidak lagi terdaftar.']);
+            $log->update(['status' => 'failed', 'error_message' => 'Alert persetujuan dinonaktifkan atau nomor SPV Gudang tidak lagi terdaftar.']);
             return;
         }
 

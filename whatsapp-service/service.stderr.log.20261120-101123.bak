@@ -1,0 +1,46 @@
+WhatsApp Web network request failed: web.whatsapp.com/ajax/bz net::ERR_FAILED
+WhatsApp Web error: Failed to load resource: net::ERR_FAILED
+WhatsApp Web network request failed: crashlogs.whatsapp.net/wa_fls_upload_check net::ERR_FAILED
+WhatsApp Web error: Failed to load resource: net::ERR_FAILED
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp reconnect failed: Waiting failed: 30000ms exceeded
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp reconnect failed: Waiting failed: 30000ms exceeded
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web page error: window.require(...).Cmd.refreshQR is not a function
+evaluate (evaluate at Binding.<anonymous> (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\whatsapp-web.js\src\Client.js:282:44), <anonymous>:1:59)
+#evaluate (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\cdp\ExecutionContext.js:391:56)
+async ExecutionContext.evaluate (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\cdp\ExecutionContext.js:277:16)
+async IsolatedWorld.evaluate (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\cdp\IsolatedWorld.js:100:16)
+async CdpFrame.evaluate (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\api\Frame.js:362:20)
+async CdpPage.evaluate (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\api\Page.js:830:20)
+async Binding.<anonymous> (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\whatsapp-web.js\src\Client.js:282:25)
+async Binding.run (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\cdp\Binding.js:132:32)
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp reconnect failed: Waiting failed: 30000ms exceeded
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.

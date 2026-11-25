@@ -189,7 +189,7 @@ class WhatsAppAlertController extends Controller
             ! empty($arrivalAlerts->staffWhatsAppRecipientsForLocation((int) $location->id))
             || ! empty($warehouseStaffRecipients[(string) $location->id] ?? []));
         if ($lowStockEnabled && empty($locationRecipients) && empty($warehouseStaffRecipients) && ! $hasOutletRecipient && ! $warehouses->contains(fn (Location $location) => ! empty($arrivalAlerts->staffWhatsAppRecipientsForLocation((int) $location->id)))) {
-            throw ValidationException::withMessages(['location_recipients' => 'Tambahkan nomor penerima stok minimum pada lokasi atau pastikan PIC/Staff Outlet memiliki nomor WhatsApp.']);
+            throw ValidationException::withMessages(['location_recipients' => 'Tambahkan nomor penerima stok minimum pada lokasi atau pastikan PIC Outlet memiliki nomor WhatsApp.']);
         }
         if ($supplierArrivalEnabled && ! $hasWarehouseStaffRecipient) {
             throw ValidationException::withMessages(['warehouse_staff_recipients' => 'Tambahkan nomor staf Gudang di profil atau nomor tambahan Staff Gudang sebelum mengaktifkan alert kedatangan supplier.']);
@@ -198,14 +198,14 @@ class WhatsAppAlertController extends Controller
             ! empty($transferAlerts->picWarehouseRecipientsForLocation((int) $location->id))
             || ! empty($warehousePicRecipients[(string) $location->id] ?? []));
         if ($transferApprovalEnabled && ! $hasWarehousePicRecipient) {
-            throw ValidationException::withMessages(['warehouse_pic_recipients' => 'Tambahkan PIC Gudang bernomor WhatsApp atau nomor tambahan PIC Gudang sebelum mengaktifkan alert persetujuan transfer.']);
+            throw ValidationException::withMessages(['warehouse_pic_recipients' => 'Tambahkan SPV Gudang bernomor WhatsApp atau nomor tambahan SPV Gudang sebelum mengaktifkan alert persetujuan transfer.']);
         }
         $hasTransferOutletStaffRecipient = $outlets->contains(fn (Location $location) => ! empty($transferArrivalAlerts->staffRecipientsForOutlet((int) $location->id)));
         $hasTransferWarehouseStaffRecipient = $warehouses->contains(fn (Location $location) =>
             ! empty($transferReceiptAlerts->staffRecipientsForWarehouse((int) $location->id))
             || ! empty($warehouseStaffRecipients[(string) $location->id] ?? []));
         if ($transferArrivalEnabled && ! $hasTransferOutletStaffRecipient) {
-            throw ValidationException::withMessages(['transfer_arrival_enabled' => 'Pastikan minimal satu Staff Outlet aktif di outlet tujuan memiliki nomor WhatsApp.']);
+            throw ValidationException::withMessages(['transfer_arrival_enabled' => 'Pastikan minimal satu PIC Outlet aktif di outlet tujuan memiliki nomor WhatsApp.']);
         }
         if ($transferReceiptEnabled && ! $hasTransferWarehouseStaffRecipient) {
             throw ValidationException::withMessages(['transfer_receipt_enabled' => 'Pastikan minimal satu Staff Gudang aktif di gudang asal memiliki nomor WhatsApp.']);
@@ -281,7 +281,7 @@ class WhatsAppAlertController extends Controller
                 if ($transferArrivalEnabled && $riskAccepted && $transferArrivalAlerts->isRecipientForTransfer($log->transfer, $log->recipient)) return;
 
                 $log->update(['status' => 'failed', 'error_message' => $transferArrivalEnabled
-                    ? 'Nomor penerima tidak lagi terdaftar sebagai Staff Outlet di lokasi tujuan transfer.'
+                    ? 'Nomor penerima tidak lagi terdaftar sebagai PIC Outlet di lokasi tujuan transfer.'
                     : 'Alert ETA transfer dinonaktifkan sebelum pesan dikirim.']);
             });
 

@@ -17,7 +17,7 @@ class StockOutController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $isPic = $user->hasRole('pic_outlet');
+        $isPic = $user->hasRole('picoutlet');
         $isLocationScoped = $user->isLocationScopedUser();
         $locationIds = $isLocationScoped ? $user->assignedLocationIds() : [];
         if ($isLocationScoped) abort_unless($locationIds, 403, 'Akun operasional belum memiliki lokasi aktif yang ditugaskan.');
@@ -68,7 +68,7 @@ class StockOutController extends Controller
     public function create(Request $request, BatchInventoryService $batchInventory): View
     {
         $user = $request->user();
-        $isPic = $user->hasRole('pic_outlet');
+        $isPic = $user->hasRole('picoutlet');
         $isLocationScoped = $user->isLocationScopedUser();
         $locationIds = $isLocationScoped ? $user->assignedLocationIds() : [];
         if ($isLocationScoped) abort_unless($locationIds, 403, 'Akun operasional belum memiliki lokasi aktif yang ditugaskan.');

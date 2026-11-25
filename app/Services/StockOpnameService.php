@@ -29,14 +29,12 @@ class StockOpnameService
         $user = auth()->user();
         abort_unless($user && ! $user->hasRole('purchasing') && $user->hasPermissionTo('opname.approve'), 403);
 
-        $isGlobalApprover = $user->hasRole('super_admin') || $user->hasRole('management') || $user->hasRole('finance');
-        $isWarehousePic = $user->hasRole('pic_warehouse')
+        $isGlobalApprover = $user->hasRole('super_admin') || $user->hasRole('management');
+        $isFinanceOutletApprover = $user->hasRole('finance') && $location->type === Location::TYPE_OUTLET;
+        $isWarehouseSupervisor = $user->hasRole('spvgudang')
             && $location->type === Location::TYPE_WAREHOUSE
             && in_array((int) $location->id, $user->assignedWarehouseLocationIds(), true);
-        $isOutletPic = $user->hasRole('pic_outlet')
-            && $location->type === Location::TYPE_OUTLET
-            && in_array((int) $location->id, $user->assignedOutletLocationIds(), true);
-        abort_unless($isGlobalApprover || $isWarehousePic || $isOutletPic, 403);
+        abort_unless($isGlobalApprover || $isFinanceOutletApprover || $isWarehouseSupervisor, 403);
     }
 
     public function start(array $data): StockOpname

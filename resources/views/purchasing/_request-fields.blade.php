@@ -1,11 +1,13 @@
 @php
-    $selectedLocationId = old('location_id', $purchaseRequest?->location_id);
+    $sourceTransferRequest = $sourceTransferRequest ?? null;
+    $sourceWarehouse = $sourceWarehouse ?? null;
+    $selectedLocationId = old('location_id', $sourceWarehouse?->id ?? $purchaseRequest?->location_id);
     $selectedSupplierId = old('recommended_supplier_id', $purchaseRequest?->recommended_supplier_id);
 @endphp
 
 <div class="grid gap-4 md:grid-cols-2">
     <label class="block text-sm font-semibold text-slate-800">Nomor PR <span class="text-rose-600">*</span>
-        <input required name="reference" maxlength="100" value="{{ old('reference', $purchaseRequest?->reference) }}" placeholder="PR-2026-001" @if($purchaseRequest) readonly @endif class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100 {{ $purchaseRequest ? 'bg-slate-50 text-slate-500' : '' }}">
+        <input required name="reference" maxlength="100" value="{{ old('reference', $purchaseRequest?->reference ?? ($defaultReference ?? '')) }}" placeholder="PR-2026-001" @if($purchaseRequest) readonly @endif class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100 {{ $purchaseRequest ? 'bg-slate-50 text-slate-500' : '' }}">
     </label>
     <label class="block text-sm font-semibold text-slate-800">Lokasi tujuan <span class="text-rose-600">*</span>
         <select required name="location_id" data-pr-location class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100">
@@ -18,8 +20,8 @@
     <div class="text-sm font-semibold text-slate-800">
         <label for="pr-priority">Prioritas <span class="text-rose-600">*</span></label>
         <select id="pr-priority" required name="priority" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100">
-            <option value="normal" @selected(old('priority', $purchaseRequest?->priority ?? 'normal') === 'normal')>Normal</option>
-            <option value="emergency" @selected(in_array(old('priority', $purchaseRequest?->priority), ['emergency', 'urgent'], true))>Darurat</option>
+            <option value="normal" @selected(old('priority', $purchaseRequest?->priority ?? ($initialPriority ?? 'normal')) === 'normal')>Normal</option>
+            <option value="emergency" @selected(in_array(old('priority', $purchaseRequest?->priority ?? ($initialPriority ?? 'normal')), ['emergency', 'urgent'], true))>Darurat</option>
         </select>
         <div class="mt-2 space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-normal leading-relaxed text-slate-600">
             <p><strong class="font-semibold text-slate-800">Normal:</strong> masuk antrean sesuai waktu pengajuan.</p>
@@ -37,7 +39,7 @@
         </select>
     </label>
     <label class="block text-sm font-semibold text-slate-800 md:col-span-2">Alasan pembelian <span class="text-rose-600">*</span>
-        <textarea required minlength="5" maxlength="5000" name="justification" rows="3" placeholder="Jelaskan kebutuhan, kondisi stok, atau tujuan pembelian." class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100">{{ old('justification', $purchaseRequest?->justification) }}</textarea>
+        <textarea required minlength="5" maxlength="5000" name="justification" rows="3" placeholder="Jelaskan kebutuhan, kondisi stok, atau tujuan pembelian." class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100">{{ old('justification', $purchaseRequest?->justification ?? ($sourceTransferRequest ? 'Pemenuhan kekurangan stok gudang untuk permintaan outlet '.$sourceTransferRequest->reference.'.' : '')) }}</textarea>
     </label>
 </div>
 
@@ -51,7 +53,7 @@
 </section>
 
 <label class="block text-sm font-semibold text-slate-800">Catatan umum <span class="font-normal text-slate-500">(opsional)</span>
-    <textarea name="notes" rows="2" maxlength="5000" placeholder="Catatan tambahan untuk Purchasing atau Management." class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100">{{ old('notes', $purchaseRequest?->notes) }}</textarea>
+    <textarea name="notes" rows="2" maxlength="5000" placeholder="Catatan tambahan untuk Purchasing atau Management." class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#DC143C] focus:ring-2 focus:ring-rose-100">{{ old('notes', $purchaseRequest?->notes ?? ($sourceTransferRequest ? 'Sumber permintaan outlet '.$sourceTransferRequest->reference.'. '.($sourceTransferRequest->notes ?? '') : '')) }}</textarea>
 </label>
 
 <div class="flex flex-col-reverse justify-between gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center">

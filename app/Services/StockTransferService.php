@@ -7,6 +7,10 @@ use App\Models\Location;
 use App\Models\StockTransfer;
 use App\Models\StockTransferRequest;
 use App\Models\StockTransferReceipt;
+use App\Models\User;
+use App\Models\Product;
+use App\Models\PurchaseRequest;
+use App\Services\PurchasingService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -17,9 +21,264 @@ class StockTransferService
     public function __construct(
         private readonly StockOutService $stockOutService,
         private readonly StockInService $stockInService,
+        private readonly BatchInventoryService $batchInventoryService,
+        private readonly PurchasingService $purchasingService,
         private readonly AdminAuditLogger $auditLogger,
         private readonly TransferApprovalAlertService $approvalAlerts,
     ) {}
+
+    private function assertWarehouseSupervisor(int $userId, Location $warehouse): void
+    {
+        $user = User::find($userId);
+        abort_unless($user && $user->hasPermissionTo('transfer.approve')
+            && ($user->hasRole('super_admin') || ($user->hasRole('spvgudang')
+                && $warehouse->type === Location::TYPE_WAREHOUSE
+                && in_array((int) $warehouse->id, $user->assignedWarehouseLocationIds(), true))), 403);
+    }
+
+    /** Current dispatchable balance after expired, quarantined, and reserved stock is excluded. */
+    public function availableStockAtWarehouse(int $warehouseId): array
+    {
+        $options = $this->batchInventoryService->stockOutOptions($warehouseId);
+        $available = [];
+        foreach ($options as $productId => $locations) {
+            $available[$productId] = (float) collect($locations[$warehouseId] ?? [])
+                ->reject(fn (array $batch) => $batch['expired'] ?? false)
+                ->sum('quantity');
+        }
+
+        $reserved = StockTransfer::with('items')->where('source_location_id', $warehouseId)
+            ->where('status', 'pending_approval')->get()
+            ->flatMap(fn (StockTransfer $transfer) => $transfer->items->map(fn ($item) => [
+                'product_id' => (int) $item->product_id, 'quantity' => (float) $item->quantity,
+            ]))
+            ->groupBy('product_id')->map(fn ($items) => (float) $items->sum('quantity'));
+
+        foreach ($reserved as $productId => $quantity) {
+            $available[$productId] = max(0, (float) ($available[$productId] ?? 0) - $quantity);
+        }
+
+        return $available;
+    }
+
+    public function requestStockCheck(StockTransferRequest $request, int $warehouseId): array
+    {
+        $available = $this->availableStockAtWarehouse($warehouseId);
+        return $request->items->mapWithKeys(function ($item) use ($available) {
+            $quantity = round((float) $item->quantity, 3);
+            $stock = round((float) ($available[$item->product_id] ?? 0), 3);
+            return [$item->product_id => [
+                'requested' => $quantity,
+                'available' => $stock,
+                'shortage' => round(max(0, $quantity - $stock), 3),
+            ]];
+        })->all();
+    }
+
+    /** Forward an outlet stock shortage to Purchasing; Purchasing creates the priced PR. */
+    public function requestPurchaseForShortage(StockTransferRequest $transferRequest, int $warehouseId): StockTransferRequest
+    {
+        return DB::transaction(function () use ($transferRequest, $warehouseId) {
+            $warehouse = Location::whereKey($warehouseId)->where('type', Location::TYPE_WAREHOUSE)
+                ->where('is_active', true)->lockForUpdate()->firstOrFail();
+            $this->assertWarehouseSupervisor((int) auth()->id(), $warehouse);
+            $request = StockTransferRequest::with(['items.product.unit', 'purchaseRequests.purchaseOrder'])
+                ->lockForUpdate()->findOrFail($transferRequest->id);
+            if ($request->status !== 'pending') {
+                throw ValidationException::withMessages(['request' => 'Permintaan ini tidak sedang menunggu pemeriksaan stok.']);
+            }
+            if ($request->stock_transfer_id) {
+                throw ValidationException::withMessages(['request' => 'Permintaan ini sudah memiliki transfer.']);
+            }
+
+            $availability = $this->requestStockCheck($request, (int) $warehouse->id);
+            $shortages = $request->items->map(function ($item) use ($availability) {
+                $line = $availability[$item->product_id];
+                return ['item' => $item, ...$line];
+            })->filter(fn (array $line) => $line['shortage'] > 0.0005)->values();
+            if ($shortages->isEmpty()) {
+                throw ValidationException::withMessages(['request' => 'Stok gudang sudah mencukupi seluruh permintaan. Gunakan tindakan Setujui & Kirim.']);
+            }
+
+            $hasOpenPurchase = $request->purchaseRequests->contains(function (PurchaseRequest $purchaseRequest) {
+                if ($purchaseRequest->status === 'pending_approval') return true;
+                if ($purchaseRequest->status !== 'approved') return false;
+                if ($purchaseRequest->purchaseOrder->isEmpty()) return true;
+                return $purchaseRequest->purchaseOrder->contains(fn ($order) => ! in_array($order->status, ['completed', 'received', 'closed_with_variance', 'cancelled'], true));
+            });
+            if ($hasOpenPurchase) {
+                throw ValidationException::withMessages(['request' => 'Pengajuan pembelian terkait masih diproses. Tunggu persetujuan Management dan penerimaan PO sebelum membuat PR tambahan.']);
+            }
+
+            $request->update([
+                'status' => 'waiting_purchase',
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+                'review_note' => 'Stok gudang tidak mencukupi. Permintaan diteruskan ke Purchasing untuk pemeriksaan harga dan pembuatan PR.',
+            ]);
+            $this->auditLogger->record('stock_transfer.shortage_sent_to_purchasing', $request, [
+                'reference' => $request->reference,
+                'warehouse_id' => $warehouse->id,
+                'shortages' => $shortages->map(fn (array $line) => [
+                    'product_id' => $line['item']->product_id,
+                    'quantity' => $line['shortage'],
+                    'available' => $line['available'],
+                ])->all(),
+            ]);
+
+            return $request->fresh(['reviewer', 'location', 'items.product.unit']);
+        });
+    }
+
+    /** Purchasing submits a priced PR for the exact shortage approved for procurement. */
+    public function createPurchaseRequestFromShortage(StockTransferRequest $transferRequest, int $warehouseId, array $data): PurchaseRequest
+    {
+        return DB::transaction(function () use ($transferRequest, $warehouseId, $data) {
+            $request = StockTransferRequest::with('items')->lockForUpdate()->findOrFail($transferRequest->id);
+            $warehouse = Location::whereKey($warehouseId)->where('type', Location::TYPE_WAREHOUSE)
+                ->where('is_active', true)->lockForUpdate()->firstOrFail();
+            if ($request->status !== 'waiting_purchase' || $request->stock_transfer_id) {
+                throw ValidationException::withMessages(['request' => 'Permintaan outlet belum diteruskan ke Purchasing atau sudah diproses.']);
+            }
+            if ((int) $data['location_id'] !== (int) $warehouse->id) {
+                throw ValidationException::withMessages(['location_id' => 'Lokasi PR harus sesuai gudang yang memeriksa permintaan outlet.']);
+            }
+
+            $availability = $this->requestStockCheck($request, (int) $warehouse->id);
+            $shortages = collect($availability)->filter(fn (array $line) => $line['shortage'] > 0.0005);
+            if ($shortages->isEmpty()) {
+                throw ValidationException::withMessages(['request' => 'Stok gudang sekarang sudah mencukupi. Minta SPV Gudang memeriksa ulang permintaan ini.']);
+            }
+            $submittedItems = collect($data['items'])->keyBy(fn (array $item) => (int) $item['product_id']);
+            if ($submittedItems->count() !== $shortages->count()) {
+                throw ValidationException::withMessages(['items' => 'Daftar barang PR harus sama dengan barang yang kekurangan stok.']);
+            }
+            foreach ($shortages as $productId => $line) {
+                $submitted = $submittedItems->get((int) $productId);
+                if (! $submitted || abs((float) $submitted['quantity'] - (float) $line['shortage']) > 0.0005) {
+                    throw ValidationException::withMessages(['items' => 'Jumlah kekurangan berubah atau tidak sesuai. Muat ulang formulir Purchasing untuk memperbarui jumlah.']);
+                }
+            }
+
+            $hasOpenPurchase = $request->purchaseRequests()->whereIn('status', ['pending_approval', 'approved'])->exists();
+            if ($hasOpenPurchase) {
+                throw ValidationException::withMessages(['request' => 'Permintaan ini sudah memiliki PR yang masih diproses.']);
+            }
+
+            $data['stock_transfer_request_id'] = $request->id;
+            $purchaseRequest = $this->purchasingService->createRequest($data);
+            $request->update(['review_note' => 'Purchasing membuat '.$purchaseRequest->reference.' untuk ditinjau Management.']);
+            $this->auditLogger->record('stock_transfer.shortage_pr_created_by_purchasing', $request, [
+                'reference' => $request->reference,
+                'purchase_request_id' => $purchaseRequest->id,
+                'purchase_request_reference' => $purchaseRequest->reference,
+                'warehouse_id' => $warehouse->id,
+                'estimated_total' => $purchaseRequest->estimated_total,
+            ]);
+
+            return $purchaseRequest;
+        });
+    }
+
+    /** Supervisor approves a fully available outlet request and dispatches it through the regular FEFO stock ledger. */
+    public function fulfillOutletRequest(StockTransferRequest $transferRequest, int $warehouseId, CarbonInterface $expectedArrivalAt): StockTransfer
+    {
+        $warehouse = Location::whereKey($warehouseId)->where('type', Location::TYPE_WAREHOUSE)
+            ->where('is_active', true)->firstOrFail();
+        $this->assertWarehouseSupervisor((int) auth()->id(), $warehouse);
+        $request = StockTransferRequest::with('items')->findOrFail($transferRequest->id);
+        if (! in_array($request->status, ['pending', 'waiting_purchase'], true) || $request->stock_transfer_id) {
+            throw ValidationException::withMessages(['request' => 'Permintaan ini sudah diproses atau tidak lagi menunggu pemeriksaan.']);
+        }
+        $availability = $this->requestStockCheck($request, $warehouseId);
+        if (collect($availability)->contains(fn (array $line) => $line['shortage'] > 0.0005)) {
+            throw ValidationException::withMessages(['request' => 'Stok tersedia sudah berubah dan belum mencukupi. Ajukan kekurangan ke Purchasing.']);
+        }
+
+        $previousStatus = $request->status;
+        $request->update(['status' => 'picking', 'picked_by' => auth()->id(), 'picked_at' => now()]);
+        try {
+            $transfer = $this->dispatch([
+                'source_location_id' => $warehouseId,
+                'destination_location_id' => $request->location_id,
+                'request_id' => $request->id,
+                'prepared_by' => auth()->id(),
+                'notes' => 'Pemenuhan permintaan outlet '.$request->reference.($request->notes ? ' · '.$request->notes : ''),
+                'items' => $request->items->map(fn ($item) => ['product_id' => $item->product_id, 'quantity' => $item->quantity])->all(),
+            ], queueApprovalAlert: false);
+            $transfer = $this->approveDispatch($transfer, $expectedArrivalAt, allowDirectOutletRequestApproval: true);
+            $request->update([
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+                'review_note' => 'Stok tersedia dan permintaan disetujui. Transfer '.$transfer->reference.' sedang dalam perjalanan.',
+            ]);
+            $this->auditLogger->record('stock_transfer.outlet_request_fulfilled', $request, [
+                'reference' => $request->reference, 'transfer_id' => $transfer->id,
+                'transfer_reference' => $transfer->reference, 'warehouse_id' => $warehouseId,
+            ]);
+            return $transfer;
+        } catch (\Throwable $exception) {
+            $request->refresh();
+            if (! $request->stock_transfer_id && $request->status === 'picking') {
+                $request->update(['status' => $previousStatus, 'picked_by' => null, 'picked_at' => null]);
+            }
+            throw $exception;
+        }
+    }
+
+    /** Automatically dispatch a previously approved outlet request once its linked PO receipt makes the full quantity available. */
+    public function autoFulfillAfterPurchaseReceipt(\App\Models\StockIn $receipt): ?StockTransfer
+    {
+        if ($receipt->status !== 'approved' || ! $receipt->purchase_order_id) return null;
+
+        $receipt->loadMissing('purchaseOrder.request.stockTransferRequest');
+        $purchaseRequest = $receipt->purchaseOrder?->request;
+        $request = $purchaseRequest?->stockTransferRequest;
+        if (! $request || $request->status !== 'waiting_purchase' || $request->stock_transfer_id || ! $request->reviewed_by) return null;
+        if ((int) $purchaseRequest->location_id !== (int) $receipt->location_id) return null;
+
+        $request->load('items');
+        $availability = $this->requestStockCheck($request, (int) $receipt->location_id);
+        if (collect($availability)->contains(fn (array $line) => $line['shortage'] > 0.0005)) return null;
+
+        $request->update(['status' => 'picking', 'picked_by' => $receipt->received_by, 'picked_at' => now()]);
+        try {
+            $transfer = $this->dispatch([
+                'source_location_id' => (int) $receipt->location_id,
+                'destination_location_id' => (int) $request->location_id,
+                'request_id' => $request->id,
+                'prepared_by' => $receipt->received_by,
+                'notes' => 'Otomatis dikirim setelah penerimaan '.$receipt->reference.' untuk permintaan outlet '.$request->reference.'.',
+                'items' => $request->items->map(fn ($item) => ['product_id' => $item->product_id, 'quantity' => $item->quantity])->all(),
+            ], queueApprovalAlert: false);
+
+            $transfer = $this->approveDispatch(
+                $transfer,
+                now()->addHour(),
+                allowDirectOutletRequestApproval: true,
+                approvedById: (int) $request->reviewed_by,
+            );
+            $request->update([
+                'review_note' => 'Kekurangan telah diterima melalui '.$receipt->reference.'. Transfer '.$transfer->reference.' otomatis dikirim ke outlet.',
+            ]);
+            $this->auditLogger->record('stock_transfer.outlet_request_auto_fulfilled', $request, [
+                'reference' => $request->reference,
+                'stock_in_id' => $receipt->id,
+                'purchase_request_id' => $purchaseRequest->id,
+                'transfer_id' => $transfer->id,
+                'transfer_reference' => $transfer->reference,
+                'approved_by' => $request->reviewed_by,
+            ]);
+
+            return $transfer;
+        } catch (\Throwable $exception) {
+            $request->refresh();
+            if (! $request->stock_transfer_id && $request->status === 'picking') {
+                $request->update(['status' => 'waiting_purchase', 'picked_by' => null, 'picked_at' => null]);
+            }
+            throw $exception;
+        }
+    }
 
     public function request(array $data): StockTransferRequest
     {
@@ -33,27 +292,19 @@ class StockTransferService
                 'location_id' => $location->id,
                 'requested_by' => auth()->id(),
                 'status' => 'pending',
+                'priority' => $data['priority'] ?? 'normal',
                 'requested_at' => now(),
                 'notes' => $data['notes'] ?? null,
+                'market_request_path' => $data['market_request_path'] ?? null,
+                'market_request_name' => $data['market_request_name'] ?? null,
             ]);
             foreach ($data['items'] as $item) $request->items()->create($item);
-            $this->auditLogger->record('stock_transfer.requested', $request, ['reference' => $request->reference, 'location_id' => $location->id]);
+            $this->auditLogger->record('stock_transfer.requested', $request, ['reference' => $request->reference, 'location_id' => $location->id, 'priority' => $request->priority]);
             return $request;
         });
     }
 
-    public function markPicking(StockTransferRequest $request): StockTransferRequest
-    {
-        return DB::transaction(function () use ($request) {
-            $request = StockTransferRequest::lockForUpdate()->findOrFail($request->id);
-            if ($request->status !== 'pending') throw ValidationException::withMessages(['request' => 'Permintaan ini sudah mulai diproses.']);
-            $request->update(['status' => 'picking', 'picked_by' => auth()->id(), 'picked_at' => now()]);
-            $this->auditLogger->record('stock_transfer.picking_started', $request, ['reference' => $request->reference]);
-            return $request;
-        });
-    }
-
-    public function dispatch(array $data): StockTransfer
+    public function dispatch(array $data, bool $queueApprovalAlert = true): StockTransfer
     {
         $transfer = DB::transaction(function () use ($data) {
             $locations = Location::whereIn('id', [$data['source_location_id'], $data['destination_location_id']])
@@ -95,7 +346,7 @@ class StockTransferService
 
             $transfer = StockTransfer::create([
                 'reference' => $this->generateTransferReference(), 'source_location_id' => $source->id, 'destination_location_id' => $destination->id,
-                'stock_transfer_request_id' => $request?->id, 'prepared_by' => auth()->id(), 'status' => 'pending_approval',
+                'stock_transfer_request_id' => $request?->id, 'prepared_by' => $data['prepared_by'] ?? auth()->id(), 'status' => 'pending_approval',
                 'dispatched_at' => null, 'notes' => $data['notes'] ?? null,
             ]);
             foreach ($data['items'] as $item) {
@@ -109,7 +360,7 @@ class StockTransferService
             return $transfer;
         });
 
-        $this->approvalAlerts->queue($transfer);
+        if ($queueApprovalAlert) $this->approvalAlerts->queue($transfer);
 
         return $transfer;
     }
@@ -123,15 +374,17 @@ class StockTransferService
         return $reference;
     }
 
-    public function approveDispatch(StockTransfer $transfer, CarbonInterface $expectedArrivalAt): StockTransfer
+    public function approveDispatch(StockTransfer $transfer, CarbonInterface $expectedArrivalAt, bool $allowDirectOutletRequestApproval = false, ?int $approvedById = null): StockTransfer
     {
-        return DB::transaction(function () use ($transfer, $expectedArrivalAt) {
+        return DB::transaction(function () use ($transfer, $expectedArrivalAt, $allowDirectOutletRequestApproval, $approvedById) {
             $transfer = StockTransfer::with(['sourceLocation', 'destinationLocation', 'items', 'request'])
                 ->lockForUpdate()->findOrFail($transfer->id);
             if ($transfer->status !== 'pending_approval') {
                 throw ValidationException::withMessages(['transfer' => 'Transfer ini tidak lagi menunggu persetujuan.']);
             }
-            if ((int) $transfer->prepared_by === (int) auth()->id() && ! auth()->user()->hasRole('super_admin')) {
+            $approverId = $allowDirectOutletRequestApproval ? (int) ($approvedById ?? auth()->id()) : (int) auth()->id();
+            $this->assertWarehouseSupervisor($approverId, $transfer->sourceLocation);
+            if (! $allowDirectOutletRequestApproval && (int) $transfer->prepared_by === $approverId && ! User::findOrFail($approverId)->hasRole('super_admin')) {
                 throw ValidationException::withMessages(['transfer' => 'Pembuat transfer tidak dapat menyetujui transfernya sendiri.']);
             }
 
@@ -160,7 +413,7 @@ class StockTransferService
                 'dispatched_by' => auth()->id(),
                 'dispatched_at' => now(),
                 'expected_arrival_at' => $expectedArrivalAt,
-                'approved_by' => auth()->id(),
+                'approved_by' => $approverId,
                 'approved_at' => now(),
             ]);
             $transfer->request?->update(['status' => 'dispatched']);
@@ -169,7 +422,7 @@ class StockTransferService
                 'source_location_id' => $transfer->source_location_id,
                 'destination_location_id' => $transfer->destination_location_id,
                 'stock_out_id' => $stockOut->id,
-                'approved_by' => auth()->id(),
+                'approved_by' => $approverId,
             ]);
 
             return $transfer;
