@@ -1,0 +1,4 @@
+WhatsApp client initialization failed: Waiting failed: 30000ms exceeded
+WhatsApp reconnect failed: Waiting failed: 30000ms exceeded
+WhatsApp reconnect failed: net::ERR_NAME_NOT_RESOLVED at https://web.whatsapp.com/
+WhatsApp reconnect failed: net::ERR_INTERNET_DISCONNECTED at https://web.whatsapp.com/

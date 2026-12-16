@@ -1,0 +1,56 @@
+WhatsApp Web error: ErrorUtils caught an error:
+
+window.require(...).Cmd.refreshQR is not a function
+
+Subsequent non-fatal errors won't be logged; see https://fburl.com/debugjs. [object Object]
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: ErrorUtils caught an error:
+
+window.require(...).Cmd.refreshQR is not a function
+
+Subsequent non-fatal errors won't be logged; see https://fburl.com/debugjs. [object Object]
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy.
+WhatsApp Web error: The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp Web page error: t
+WhatsApp Web network request failed: dit.whatsapp.net/deidentified_telemetry net::ERR_ABORTED
+WhatsApp Web network request failed: dit.whatsapp.net/deidentified_telemetry net::ERR_ABORTED
+WhatsApp disconnected: LOGOUT
+WhatsApp logout detected (LOGOUT); preparing a fresh QR automatically.
+WhatsApp Web error: The Content Security Policy directive 'upgrade-insecure-requests' is ignored when delivered in a report-only policy.
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/yy/r/s3KknyKHL5v.woff2 net::ERR_CACHE_READ_FAILURE
+WhatsApp Web error: Failed to load resource: net::ERR_CACHE_READ_FAILURE
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/v4/yt/r/MX8hFBRm4_gc-ntTemweGdndWoyroopOFR5I2lf1BZ1mqaArnWJrXaAtogPypbsjQB1bHoEF2U62PAFY_rldHt66jIWduqfN3JqU4MJ72U87F4yjD1EOwQhZsmaqWKewt9bz-FDMrSYoPuiUB8HFVacvS5sMMPFaGXxJE0FKiRmsgiORelrV6RRE0_wuJVDnDx6c1X_Zmm5kPGQOvXgsh49gk8qx.js net::ERR_CACHE_READ_FAILURE
+WhatsApp Web error: Failed to load resource: net::ERR_CACHE_READ_FAILURE
+WhatsApp disconnected: LOGOUT
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/yM/r/4qTtu5P5pX2.wasm net::ERR_CACHE_READ_FAILURE
+WhatsApp Web error: Failed to load resource: net::ERR_CACHE_READ_FAILURE
+WhatsApp Web error: ErrorUtils caught an error:
+
+[storage] storage bucket persistence denied (aquire-persistent-storage-denied)
+
+Subsequent non-fatal errors won't be logged; see https://fburl.com/debugjs. [object Object]
+WhatsApp disconnected: LOGOUT
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/v4/yd/r/r-HlCSVkOku.js net::ERR_CACHE_READ_FAILURE
+WhatsApp Web error: Failed to load resource: net::ERR_CACHE_READ_FAILURE
+WhatsApp Web network request failed: static.whatsapp.net/btmanifest/1059265014/whatsapp/main net::ERR_CACHE_READ_FAILURE
+WhatsApp Web error: Failed to load resource: net::ERR_CACHE_READ_FAILURE
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/v4/yY/r/cQyhWG0lqcG.js net::ERR_CACHE_READ_FAILURE
+WhatsApp Web page error: NetworkError: Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'https://static.whatsapp.net/rsrc.php/v4/yY/r/cQyhWG0lqcG.js' failed to load.
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/v4/yi/r/HO-xSfcGJrj.js net::ERR_CACHE_READ_FAILURE
+WhatsApp Web network request failed: static.whatsapp.net/rsrc.php/v4/yg/r/HBwPAGSs9US.js net::ERR_CACHE_READ_FAILURE
+WhatsApp Web page error: NetworkError: Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'https://static.whatsapp.net/rsrc.php/v4/yg/r/HBwPAGSs9US.js' failed to load.
+C:\laragon\www\manajemen_inventory\whatsapp-service\src\server.js:475
+  throw reason;
+  ^
+
+Error: Attempted to use detached Frame 'FFDEF55BD395E1D9959A7F835C59A29E'.
+    at CdpFrame.<anonymous> (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\util\decorators.js:107:23)
+    at CdpPage.evaluate (C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\puppeteer-core\lib\cjs\puppeteer\api\Page.js:830:43)
+    at C:\laragon\www\manajemen_inventory\whatsapp-service\node_modules\whatsapp-web.js\src\Client.js:582:55
+
+Node.js v24.21.0

@@ -1,0 +1,55 @@
+WhatsApp client initialization failed: Waiting failed: 30000ms exceeded
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp reconnect failed: net::ERR_CONNECTION_TIMED_OUT at https://web.whatsapp.com/
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: WebSocket connection to 'wss://web.whatsapp.com/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED
+WhatsApp Web error: WebSocket connection to 'wss://web.whatsapp.com:5222/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED
+WhatsApp Web network request failed: web.whatsapp.com/status.json net::ERR_ABORTED
+WhatsApp Web network request failed: web.whatsapp.com/ajax/bz net::ERR_NETWORK_CHANGED
+WhatsApp Web error: Failed to load resource: net::ERR_NETWORK_CHANGED
+WhatsApp Web network request failed: web.whatsapp.com/status.json net::ERR_ABORTED
+WhatsApp Web error: WebSocket connection to 'wss://web.whatsapp.com/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED
+WhatsApp Web error: WebSocket connection to 'wss://web.whatsapp.com:5222/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED
+WhatsApp Web network request failed: web.whatsapp.com/status.json net::ERR_INTERNET_DISCONNECTED
+WhatsApp Web error: Failed to load resource: net::ERR_INTERNET_DISCONNECTED
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp reconnect failed: net::ERR_NETWORK_CHANGED at https://web.whatsapp.com/
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.
+WhatsApp Web error: Failed to load resource: the server responded with a status of 400 ()
+WhatsApp QR expired without a refresh; restarting the client to request a new QR.

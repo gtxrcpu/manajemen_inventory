@@ -1,0 +1,2 @@
+WhatsApp client initialization failed: waitForFunction failed: frame got detached.
+WhatsApp reconnect failed: The browser is already running for C:\laragon\www\manajemen_inventory\whatsapp-service\.wwebjs_auth\session. Use a different `userDataDir` or stop the running browser first.
